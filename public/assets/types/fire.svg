@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="fire">
+  <defs>
+    <linearGradient id="sh-fire" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.32"></stop>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.04"></stop>
+      <stop offset="0.72" stop-color="#000000" stop-opacity="0.06"></stop>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.26"></stop>
+    </linearGradient>
+    <radialGradient id="hl-fire" cx="0.32" cy="0.2" r="0.75">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.34"></stop>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"></stop>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="32" fill="#FF3B14"></circle>
+  <circle cx="32" cy="32" r="32" fill="url(#hl-fire)"></circle>
+  <circle cx="32" cy="32" r="32" fill="url(#sh-fire)"></circle>
+  <circle cx="32" cy="32" r="31" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.4"></circle>
+  <g transform="translate(12 13.4) scale(1.6667)" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></g>
+  <g transform="translate(12 12) scale(1.6667)" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></g>
+</svg>

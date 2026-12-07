@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="flying">
+  <defs>
+    <linearGradient id="sh-flying" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.32"></stop>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.04"></stop>
+      <stop offset="0.72" stop-color="#000000" stop-opacity="0.06"></stop>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.26"></stop>
+    </linearGradient>
+    <radialGradient id="hl-flying" cx="0.32" cy="0.2" r="0.75">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.34"></stop>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"></stop>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="32" fill="#35BFF5"></circle>
+  <circle cx="32" cy="32" r="32" fill="url(#hl-flying)"></circle>
+  <circle cx="32" cy="32" r="32" fill="url(#sh-flying)"></circle>
+  <circle cx="32" cy="32" r="31" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.4"></circle>
+  <g transform="translate(12 13.4) scale(1.6667)" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z"></path><path d="M16 8 2 22"></path><path d="M17.5 15H9"></path></g>
+  <g transform="translate(12 12) scale(1.6667)" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z"></path><path d="M16 8 2 22"></path><path d="M17.5 15H9"></path></g>
+</svg>

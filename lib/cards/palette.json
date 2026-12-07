@@ -1,0 +1,22 @@
+{
+  "_comment": "Cor de identidade de cada tipo. Fonte única — lida pelo gerador de arte (scripts/) e pelo runtime (lib/cards/elements.ts). O `base` de cada tipo foi EXTRAÍDO do disco colorido do respectivo ícone em scripts/assets/types/, não escolhido à mão: assim o ícone e a moldura nunca divergem. `dark`, `light` e `ink` são derivados do base por mistura fixa (45% preto, 78% branco, 80% preto).",
+
+  "normal": { "base": "#8FA0B3", "dark": "#4F5862", "light": "#E6EAEE", "ink": "#1D2024" },
+  "fire": { "base": "#FF3B14", "dark": "#8C200B", "light": "#FFD4CB", "ink": "#330C04" },
+  "water": { "base": "#1E90FF", "dark": "#114F8C", "light": "#CEE7FF", "ink": "#061D33" },
+  "grass": { "base": "#14C445", "dark": "#0B6C26", "light": "#CBF2D6", "ink": "#04270E" },
+  "electric": { "base": "#FFCC00", "dark": "#8C7000", "light": "#FFF4C7", "ink": "#332900" },
+  "ice": { "base": "#17DCDC", "dark": "#0D7979", "light": "#CCF7F7", "ink": "#052C2C" },
+  "fighting": { "base": "#FF6A00", "dark": "#8C3A00", "light": "#FFDEC7", "ink": "#331500" },
+  "poison": { "base": "#A733FF", "dark": "#5C1C8C", "light": "#ECD2FF", "ink": "#210A33" },
+  "ground": { "base": "#E08A2E", "dark": "#7B4C19", "light": "#F8E5D1", "ink": "#2D1C09" },
+  "flying": { "base": "#35BFF5", "dark": "#1D6987", "light": "#D3F1FD", "ink": "#0B2631" },
+  "psychic": { "base": "#FF2E7E", "dark": "#8C1945", "light": "#FFD1E3", "ink": "#330919" },
+  "bug": { "base": "#B8E000", "dark": "#657B00", "light": "#EFF8C7", "ink": "#252D00" },
+  "rock": { "base": "#D4A72C", "dark": "#755C18", "light": "#F6ECD1", "ink": "#2A2109" },
+  "ghost": { "base": "#8A45E8", "dark": "#4C2680", "light": "#E5D6FA", "ink": "#1C0E2E" },
+  "dragon": { "base": "#2E5BFF", "dark": "#19328C", "light": "#D1DBFF", "ink": "#091233" },
+  "dark": { "base": "#4A3846", "dark": "#291F27", "light": "#D7D3D6", "ink": "#0F0B0E" },
+  "steel": { "base": "#4FB2E0", "dark": "#2B627B", "light": "#D8EEF8", "ink": "#10242D" },
+  "fairy": { "base": "#FF7ED4", "dark": "#8C4575", "light": "#FFE3F6", "ink": "#33192A" }
+}

@@ -1,0 +1,81 @@
+{
+  "_comment": "Geometria da carta em pixels. Fonte única — lida pelo gerador de arte (scripts/build-assets.mjs) e pelo renderizador (lib/og/). Deriva de docs/layout-spec.md, com duas traduções: (a) as coordenadas de texto do Pillow são baseline, aqui viram caixas CSS com topo e altura, porque é assim que o Satori posiciona; (b) 500x700 resolve a questão Q4 — 8.8cm x 6.3cm dá 0.716 e 500/700 dá 0.714.",
+
+  "width": 500,
+  "height": 700,
+  "radius": 22,
+  "border": 14,
+
+  "_artComment": "centerY = centro da janela, não os 210 da spec original. Um avatar é quadrado e a janela é mais baixa que larga: centrar na janela corta o excedente em cima e embaixo, em vez de jogar o rosto para fora do quadro.",
+  "art": { "width": 420, "centerX": 250, "centerY": 253 },
+
+  "_windowComment": "420x310 = 37,2% do canvas, contra os 390x300 (33,4%) do layout original. A vertical já estava no limite — a faixa do nome acima e a de tipo abaixo não davam folga —, então o ganho veio de recalcular o empilhamento inteiro: faixa do nome de 86 para 84, faixa de tipo de 34 para 32, caixa de ataque de 52 para 48 e status de 42 para 40. Nenhum deles estava apertado; a janela estava. A largura é 40..460 e não uma margem própria: janela, faixa de tipo, painel de ataques e faixa de status passam a dividir a mesma coluna, porque quatro elementos empilhados com quatro larguras diferentes leem como erro de impressão.",
+  "window": { "x": 40, "y": 98, "width": 420, "height": 310, "radius": 10 },
+
+  "_fullArtComment": "Variante full-art dos tiers de ilustração. A janela agora cobre a FACE INTEIRA — de borda a borda, do topo ao rodapé —, que é o que full-art significa no TCG. A versão anterior parava em 452 e deixava ataques e status sobre face opaca: era meia-carta, e era o ponto fraco do layout contra a régua Pokémon moderno. O que substitui a face opaca é o scrim de baixo, assado na própria moldura (ver `frameSvg`): um gradiente que sai de transparente sob a faixa de tipo e fecha quase opaco no rodapé, para ataques e status continuarem legíveis sobre qualquer avatar. A arte é quadrada, então o lado tem que ser o MAIOR eixo da janela, não o menor: a 472 sobrava um vão de 200px sem arte nenhuma no pé da carta.",
+  "fullArt": {
+    "window": { "x": 14, "y": 14, "width": 472, "height": 672, "radius": 16 },
+    "art": { "width": 672, "centerX": 250, "centerY": 350 },
+    "scrimHeight": 118,
+    "_bottomScrimComment": "Começa acima da faixa de tipo para a transição não coincidir com a borda dela — degrau de opacidade encostado num traço lê como erro de impressão.",
+    "bottomScrimTop": 396
+  },
+
+  "_headerComment": "O HP ganha do nome de propósito. A 34 contra 30 os dois competiam e nenhum vencia, e num thumbnail de feed a carta não tinha ponto de entrada. O cabeçalho passou a carregar mais duas coisas, e o orçamento horizontal é o que manda: à direita o ícone de tipo entrou ao lado do HP (é onde o TCG sempre o pôs), e à esquerda o nome ganhou a tag como sufixo. Somando 46px de HP + rótulo + ícone de 28, o bloco da direita começa por volta de x=323; a coluna da esquerda fica com 48..311, e a tag come ~56 dela. Daí `name.maxWidth` cair de 280 para 205 — não é preferência, é o que sobra.",
+  "name": { "x": 48, "top": 34, "boxHeight": 46, "size": 28, "maxWidth": 205 },
+  "_tagComment": "Sufixo do nome, no slot que o `ex` ocupa no TCG. Corpo pequeno e peso alto: ele é rótulo, não nome — se competir com o nome, os dois perdem, que foi a lição do HP contra o nome na fase 1.",
+  "tag": { "size": 13, "gap": 8, "letterSpacing": 0.8 },
+  "hp": { "right": 40, "top": 26, "boxHeight": 56, "size": 46, "labelSize": 14, "iconSize": 28, "iconGap": 6 },
+
+  "_typeStripComment": "Perdeu o ícone: ele subiu para o cabeçalho, onde é canon e onde lê maior. A faixa fica com o nome do tipo escrito — que é o que o ícone sozinho não entrega e o que o i18n precisa — e com o rótulo perfil/repositório.",
+  "typeStrip": { "x": 40, "y": 416, "width": 420, "height": 32, "size": 15 },
+
+  "attacks": {
+    "top": 460,
+    "left": 40,
+    "right": 460,
+    "boxHeight": 48,
+    "gap": 6,
+    "energySize": 26,
+    "energyColumnWidth": 92,
+    "_damageColumnComment": "Largura reservada ao dano. Existe porque o Satori não implementa `min-width: auto` como o CSS: sem largura explícita, uma descrição longa estica a coluna do meio e expulsa o número da linha. As três colunas somam a largura útil da linha.",
+    "damageColumnWidth": 78,
+    "rowPadding": 14,
+    "nameSize": 20,
+    "textSize": 12,
+    "damageSize": 26
+  },
+
+  "status": { "y": 570, "height": 40, "iconSize": 22, "labelSize": 10, "valueSize": 15 },
+
+  "_contributionsComment": "Grade de contribuições ao fundo da face, uma banda por ano. Os números saem de uma conta só: passo = cell + gap = 9.6, e 53 colunas dão 508.8 numa carta de 500 — a sangria de ~4px por lado cai SOB a borda de 14, que é o que faz a trama encostar na moldura em vez de flutuar com margem. Vertical: banda = 7*9.6 - 1.6 = 65.6, com bandGap 14 o passo é 79.6, e 8 bandas somam 622.8 ancoradas em y=680, deixando o topo em 57 — logo abaixo da faixa do nome. Daí maxBands 8. A âncora é o RODAPÉ e a pilha cresce para cima, pela mesma lição do selo em renderCard.tsx: o estado desenhado é o mínimo (uma banda, que é o que toda conta nova e toda carta de repositório têm), e ano extra é adição. Ancorar no topo abriria um vão no pé da carta exatamente nos casos mais comuns. RESSALVA MEDIDA: maxBands 8 é quantas bandas CABEM na face, não quantas APARECEM. A janela da arte ocupa y 98..408 e a grade a contorna, então numa carta de face clara os slots que caem inteiros dentro dela não desenham nada — sobram ~3 bandas abaixo da janela e uma faixa no cabeçalho. Isso é o desenho aprovado (a grade é fundo da FACE, e onde a janela está não há face), e não um bug de contagem. Quem for mexer aqui: diminuir maxBands não ganha nada, porque o custo dos anos escondidos é zero — a busca é uma requisição GraphQL só, com todos os anos aliased.",
+  "contributions": {
+    "cell": 8,
+    "gap": 1.6,
+    "radius": 2,
+    "bandGap": 14,
+    "bottom": 20,
+    "maxBands": 8,
+    "_opacityComment": "Três regimes, todos medidos contra cartas reais e não escolhidos no olho. A grade fica SOB as camadas holográficas, então o que está por cima dela decide quanta tinta ela precisa — é a mesma lógica da bifurcação de tinta do corpo em renderCard.tsx, com um caso a mais. Face clara sem metal (até double_rare): 0.24 lê como textura de papel e não disputa com o texto de 12px do rodapé. A 0.10 a trama sumia por completo sobre os tipos saturados — a tinta escura do tipo a 10% sobre o amarelo do próprio tipo não tem contraste nenhum — e a 0.16 ainda lia como poeira em vez de trama.",
+    "opacity": 0.24,
+    "_opacityUnderMetalComment": "Face clara COM folheado metálico (hyper_rare, e os full-art quando não valer a regra de cima). O PNG do metal é quase opaco e a 0.16 a grade desaparecia inteira — carta de torvalds saía com oito anos de dado e zero pixel visível. 0.38 é o que sobrevive ao folheado sem virar estampa — a 0.45 a trama começava a disputar com a linha factual do rodapé.",
+    "opacityUnderMetal": 0.38,
+    "_opacityOnArtComment": "Full-art, sobre o scrim escuro. Vai para BAIXO e não para cima: o scrim fecha quase preto e a tinta clara do tipo salta nele — a 0.30 a trama competia com a descrição do ataque, que é texto de 12px sobre o mesmo scrim.",
+    "opacityOnArt": 0.18
+  },
+
+  "_footerComment": "Duas linhas de texto à esquerda e um selo de largura fixa à direita. O selo é dimensionado para a carta SEM serial, onde o símbolo de raridade o ocupa sozinho e grande; quando há serial, o símbolo encolhe para acompanhante e o número vira o herói do mesmo bloco. É por isso que `stampWidth` não depende de haver serial — nada se desloca entre os dois estados, e o estado sem número nunca deixa buraco.",
+  "footer": {
+    "top": 620,
+    "left": 48,
+    "right": 452,
+    "size": 12,
+    "lineGap": 22,
+    "stampWidth": 108,
+    "stampGap": 12,
+    "stampHeight": 48,
+    "serialSize": 32,
+    "hashSize": 15,
+    "symbolSize": 14
+  }
+}

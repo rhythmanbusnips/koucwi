@@ -1,0 +1,4740 @@
+/*
+ * Identidade visual do produto. Autônoma — não herda a paleta pessoal do autor
+ * (RFC 9.3). A paleta das cartas é outra coisa: vive em lib/cards/elements.ts e
+ * segue os 7 elementos.
+ */
+
+/*
+ * A face da carta, no site.
+ *
+ * Não é uma fonte nova: é M PLUS Rounded 1c, a mesma que o Satori desenha dentro
+ * da carta, já versionada e subsetada em `public/assets/fonts` por
+ * `npm run fonts`. O ganho é maior que tipografia — sem ela o site parece um
+ * invólucro genérico em volta da carta, e não a mesma peça continuando.
+ *
+ * O custo é deliberado e delimitado (D16): **só display e título**. Corpo e UI
+ * seguem na stack de sistema, onde ela é boa e custa zero bytes. Por isso são
+ * dois pesos e não três — não há texto de 400 na face aqui.
+ *
+ * `swap` porque a alternativa é pior nos dois lados: `block` esconde o título por
+ * até três segundos, e `optional` faz a face aparecer só na segunda visita, o que
+ * é o mesmo que não tê-la para quem chega por link compartilhado — que é a
+ * maioria.
+ */
+@font-face {
+  font-family: "Rounded";
+  src: url("/assets/fonts/Rounded-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Rounded";
+  src: url("/assets/fonts/Rounded-Black.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg: #0d0f14;
+  --bg-raised: #161a22;
+  --bg-sunken: #090b0f;
+  --border: #262c38;
+  --border-strong: #39414f;
+
+  --text: #e8eaee;
+  --text-muted: #949cab;
+  --text-faint: #5f6775;
+
+  --accent: #f2c94c;
+  --accent-ink: #2a2109;
+
+  --danger: #e2622f;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+  /* A stack de sistema fica atrás como fallback do swap, não como alternativa. */
+  --font-display: "Rounded", var(--font-sans);
+
+  --radius: 10px;
+  --radius-lg: 18px;
+
+  --shell: 1080px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+/*
+ * A página não rola de lado. Nunca.
+ *
+ * A auréola do elemento atrás da carta é um quadrado de 620px que sangra para
+ * fora dela de propósito (`.card-center::before`). No telefone ela sangra para
+ * fora da tela junto, e o que fica rolável é a cauda do gradiente — já
+ * transparente, sem nada para ver. O estrago maior é indireto: documento mais
+ * largo que a tela faz o navegador móvel esticar o **viewport de layout** até
+ * caber o vazamento, e é dele que sai a caixa do pacote (`position: fixed;
+ * inset: 0`). A embalagem passa a ser medida em 505px numa tela de 390: sai do
+ * centro e leva o botão de pular para fora da borda.
+ *
+ * São duas linhas e nenhuma sobra:
+ *
+ *   `html`  vira a origem do overflow do viewport. É só o que interessa dela —
+ *           cortar aqui não encolhe o documento, porque a raiz **propaga** o
+ *           valor para o viewport em vez de aplicá-lo em si mesma, e o viewport
+ *           de layout continua esticado (medido: `.pack` seguia com 505px).
+ *   `body`  é quem corta de verdade. Ele só aplica o próprio `overflow` porque a
+ *           linha de cima tirou a raiz do `visible` — sem ela, o `body` seria o
+ *           elemento a propagar, e o corte voltaria a ser o do viewport.
+ *
+ * O corte fica no nível da tela, e não em `.card-center`, porque o sangramento é
+ * intencional: a auréola continua com os 620px inteiros em qualquer largura, e o
+ * que some é só o que já estava fora da tela. `clip` e não `hidden` porque
+ * `hidden` deixa o eixo rolável por script — um `scrollIntoView` de algo que
+ * vazou ainda arrastaria a página de lado, sem barra para desfazer. `overflow-y`
+ * segue `visible` nos dois, então a rolagem vertical não muda.
+ */
+html,
+body {
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+/*
+ * A cor do tipo como **superfície**, não como texto.
+ *
+ * `--element` já existia no painel inteiro, e mesmo assim a página de uma carta
+ * de Fogo e a de uma de Água só diferiam em algumas palavras de 13px e na
+ * auréola atrás da carta. O resto — todas as caixas, todas as bordas — era o
+ * mesmo cinza-azulado nas duas.
+ *
+ * A correção é a mesma que a carta recebeu na escada de raridade: tingir a
+ * superfície, não pintar mais texto. 7% do tipo numa caixa não lê como "caixa
+ * colorida", lê como a página inteira ter temperatura — e uma página inteira
+ * morna contra uma fria é uma diferença que se vê antes de ler qualquer coisa.
+ *
+ * Duas variáveis para não repetir o `color-mix` em oito lugares, e para a dose
+ * ser um número só quando alguém quiser mexer nela.
+ */
+:root,
+.card-panel,
+.repo-list {
+  --surface-tint: color-mix(in srgb, var(--element, transparent) 7%, var(--bg-raised));
+  --border-tint: color-mix(in srgb, var(--element, transparent) 22%, var(--border));
+}
+
+/*
+ * Onde a face da carta entra. Uma lista explícita, e não uma regra em `h1, h2,
+ * h3`: os `h2` deste site são rótulos de 13px em caixa alta, que é UI e não
+ * display — a face arredondada num rótulo desses só engorda o traço.
+ *
+ * O critério é o mesmo em todos: texto grande o bastante para o desenho da letra
+ * ser visível, ou número que a carta também desenharia.
+ */
+.brand,
+.hero h1,
+.card-headline h1,
+.error-state h1,
+.support-copy h2,
+.stat-grid dd,
+.fighter-hp span,
+.replay-vs,
+.replay-result {
+  font-family: var(--font-display);
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* Respeita quem pediu menos movimento — a animação de revelação é enfeite. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------------------------------------------------------------- estrutura */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.shell-header,
+.shell-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0;
+}
+
+.shell-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  color: var(--text-faint);
+  font-size: 14px;
+}
+
+.shell-main {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  padding: 24px 0 64px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: -0.3px;
+  text-decoration: none;
+}
+
+/*
+  O emblema do verso da carta, o mesmo arquivo que serve de favicon. Entra por
+  `mask-image` e não por `<img>`: assim a cor sai de `--accent`, em vez de ficar
+  congelada dentro do SVG — o desenho é da marca, a cor é do tema.
+
+  Quadrado, porque o emblema é circular. Os dois marcadores eram retângulos com
+  um corte diagonal, a silhueta da carta inteira; aqui o ícone é só o centro
+  dela.
+
+  Os dois usos ficam na mesma regra de propósito, mesmo morando em seções
+  distantes do arquivo: a URL do asset escrita duas vezes é onde a marca do
+  cabeçalho e a do pacote começariam a divergir. Cada um define só o tamanho,
+  lá embaixo — `.pack-mark` em `.pack-body`.
+*/
+.brand-mark,
+.pack-mark {
+  background: var(--accent);
+  -webkit-mask: url("/assets/brand/gitmon-mark.svg") center / contain no-repeat;
+  mask: url("/assets/brand/gitmon-mark.svg") center / contain no-repeat;
+}
+
+.brand-mark {
+  width: 24px;
+  height: 24px;
+}
+
+.shell-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.locale-toggle {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.locale-toggle[data-pending] {
+  opacity: 0.6;
+}
+
+.locale-toggle button {
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+
+.locale-toggle button[aria-pressed="true"] {
+  background: var(--bg-raised);
+  color: var(--text);
+}
+
+.ghost-link {
+  color: var(--text-muted);
+  font-size: 14px;
+  text-decoration: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ghost-link:hover {
+  color: var(--text);
+}
+
+/*
+ * O cabeçalho no telefone.
+ *
+ * A soma dos quatro itens em tamanho de mesa passa da coluna de 350px, e o
+ * primeiro a ceder era o "Ver no GitHub": ele quebrava em duas linhas, dobrava a
+ * altura da barra e encostava na marca. Aqui as folgas e os corpos encolhem o
+ * suficiente para a fileira caber inteira — e o `nowrap` garante que, se algum
+ * dia não couber, o sintoma seja visível no lugar certo em vez de a barra
+ * silenciosamente virar duas linhas.
+ *
+ * O corte é 560px e não 480px porque quem estoura é a soma, não a classe de
+ * aparelho: em 560 a linha já está no limite com "View on GitHub", que é o
+ * rótulo mais longo dos dois idiomas.
+ */
+@media (max-width: 560px) {
+  .shell-header {
+    gap: 10px;
+  }
+
+  .brand {
+    gap: 8px;
+    font-size: 17px;
+  }
+
+  .brand-mark {
+    width: 22px;
+    height: 22px;
+  }
+
+  .shell-actions {
+    gap: 12px;
+  }
+
+  .shell-actions .ghost-link {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .locale-toggle button {
+    padding: 5px 9px;
+  }
+}
+
+/*
+ * Segundo degrau, para a faixa de 360px onde o inglês ainda estourava: "View on
+ * GitHub" é um caractere mais longo que "Ver no GitHub" e é ele quem define o
+ * pior caso. O que cede aqui é folga e respiro do seletor de idioma, nunca o
+ * corpo do texto abaixo do legível.
+ */
+@media (max-width: 400px) {
+  .shell-actions {
+    gap: 10px;
+  }
+
+  .shell-actions .ghost-link {
+    font-size: 12.5px;
+  }
+
+  .locale-toggle button {
+    padding: 5px 7px;
+  }
+}
+
+/*
+ * Abaixo de 340px (SE de primeira geração e afins) sobram 280px de coluna, e
+ * quatro itens numa fileira só deixam de caber por aperto de folga. O que sai é
+ * o "Ver no GitHub" — e sai sem custo: a faixa de apoio, que existe em todas as
+ * páginas, tem o `.support-star` apontando para a **mesma** `PROJECT_REPO_URL`,
+ * com mais peso visual. O destino continua a um rolar de distância; o que se
+ * perde é a duplicata, não o caminho.
+ */
+@media (max-width: 340px) {
+  .shell-header .shell-actions > .ghost-link[href] {
+    display: none;
+  }
+}
+
+/*
+ * Área de toque dos links de texto.
+ *
+ * Um link numa linha de 14px tem 19px de altura de caixa — abaixo dos 24×24 que
+ * a WCAG 2.5.8 pede como mínimo, e bem abaixo do que um polegar acerta. Os
+ * alvos aqui listados são todos texto solto (crédito no rodapé, dono do
+ * repositório, lutadores da batalha, ações do cabeçalho), onde não há caixa
+ * desenhada para crescer.
+ *
+ * A expansão é um `::after` absoluto, e não `padding`: padding em elemento
+ * inline pinta fundo e empurra vizinhos, enquanto o pseudo-elemento aumenta só
+ * a região que recebe o toque — o desenho da página fica igual ao que está.
+ *
+ * Os 5px laterais são menores que os 7 verticais de propósito: o menor vão
+ * entre dois destes alvos é o `gap: 12px` do cabeçalho, e 5+5 cabe dentro dele
+ * sem que um alvo roube o toque do vizinho.
+ *
+ * Só em `pointer: coarse`: com mouse, 19px já é um alvo confortável, e no
+ * teclado quem manda é o foco.
+ */
+@media (pointer: coarse) {
+  .shell-actions .ghost-link,
+  .shell-footer a,
+  .owner-link a,
+  .battle-links .ghost-link,
+  .skip {
+    position: relative;
+  }
+
+  .shell-actions .ghost-link::after,
+  .shell-footer a::after,
+  .owner-link a::after,
+  .battle-links .ghost-link::after,
+  .skip::after {
+    content: "";
+    position: absolute;
+    inset: -7px -5px;
+  }
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 18px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 800;
+  font-size: 14px;
+  text-decoration: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.sponsor {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+/* ------------------------------------------------ assinatura do perfil */
+
+.radar {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.radar figcaption h2 {
+  margin: 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-faint);
+}
+
+.radar figcaption p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+
+/* Grade e raios recuam: são estrutura, não dado. */
+.radar-grid {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.radar-spoke {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+/*
+ * A cor do elemento preenche a forma. Uma série só, então a identidade não
+ * depende de distinguir cores entre si — o risco de daltonismo que a validação
+ * de paleta cobre não se aplica aqui.
+ */
+.radar-shape {
+  fill: var(--element, var(--accent));
+  fill-opacity: 0.28;
+  stroke: var(--element, var(--accent));
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/*
+ * Anel de 2px na cor do fundo. O vértice cai em cima da linha do polígono e, nos
+ * eixos fortes, em cima de um anel da grade — sem o anel ele deixa de ser um
+ * ponto e vira um engrossamento da linha. Quem separa é o fundo, nunca uma borda
+ * desenhada em volta da marca.
+ */
+.radar-vertex {
+  fill: var(--element, var(--accent));
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+/* Rótulo em token de texto, nunca na cor da série. */
+.radar-label {
+  fill: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  transition: fill .2s ease, opacity .25s ease;
+}
+
+/*
+ * O teto acompanha o `viewBox`.
+ *
+ * O `viewBox` passou de 240 para 400 unidades de largura ao absorver os rótulos
+ * (ver `radarViewBox`), e como o SVG escala inteiro, manter o teto em 260px
+ * encolheria o radar em um terço na mesa sem motivo. 433 = 260 × (400/240)
+ * devolve exatamente o tamanho de desenho de antes; onde a coluna for mais
+ * estreita que isso — o telefone —, quem manda é a coluna, e aí o radar encolhe
+ * junto com os rótulos em vez de deixá-los para fora da tela.
+ */
+.radar-svg-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 433px;
+  align-self: center;
+}
+
+/*
+ * `overflow: visible` continua aqui como rede, não como mecanismo: o que
+ * mantém os rótulos na tela é o `viewBox` largo. Se uma tradução futura passar
+ * da folga, ela vaza para fora do SVG em vez de sumir cortada — sintoma
+ * visível, que é o que se quer.
+ */
+.radar-svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.radar-sector-active {
+  fill: var(--element, var(--accent));
+  fill-opacity: 0.12;
+  stroke: var(--element, var(--accent));
+  stroke-opacity: 0.3;
+  stroke-width: 1;
+  animation: pop .16s cubic-bezier(.16,1,.3,1) both;
+}
+
+.radar-hitzone {
+  cursor: pointer;
+}
+
+/* Foco visível: o setor é transparente, então o contorno é a única prova de onde
+   o teclado está. `outline: none` aqui seria tirar a navegação por teclado. */
+.radar-hitzone:focus-visible {
+  outline: 2px solid var(--element, var(--accent));
+  outline-offset: -2px;
+}
+
+/* ------------------------------------------- valores por eixo (tabela visível) */
+
+/*
+ * A tabela que antes era `visually-hidden`. É `<table>` de verdade — mesma
+ * marcação de antes, mesmo `<th scope="row">` — e agora também é o gráfico:
+ * cada eixo ganha uma barra proporcional ao índice normalizado, que é a leitura
+ * "este eixo é o mais forte deste perfil" sem ter que estimar a área do polígono.
+ */
+.radar-values {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+.radar-values caption {
+  text-align: left;
+  padding-bottom: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* A escala vem escrita, e não implícita: o índice é log e o número cru está ao
+   lado, então a legenda tem que dizer qual dos dois a barra desenha. */
+.radar-values caption span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-faint);
+}
+
+.radar-values tr {
+  transition: opacity .25s ease;
+}
+
+.radar-values tr[data-dim] {
+  opacity: 0.4;
+}
+
+.radar-values th[scope="row"] {
+  padding: 5px 10px 5px 0;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.radar-values tr[data-active] th[scope="row"] {
+  color: var(--text);
+}
+
+.radar-meter-cell {
+  width: 100%;
+  padding: 5px 10px;
+}
+
+/* Trilho num passo mais claro da própria cor, não em cinza neutro: assim a barra
+   inteira pertence ao tipo e o vazio ainda lê como parte da mesma escala. */
+.radar-meter {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--element, var(--accent)) 16%, var(--bg-sunken));
+  overflow: hidden;
+}
+
+/* Quadrado na linha de base, arredondado na ponta do dado — a ponta é onde o
+   valor termina, e é ela que precisa ser legível como fim. */
+.radar-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 3px 3px 0;
+  background: var(--element, var(--accent));
+  transition: width .3s cubic-bezier(.22,1,.36,1);
+}
+
+/* Rótulo seletivo: só o eixo mais forte ganha ênfase. Um destaque em toda linha
+   não é destaque. */
+.radar-values tr[data-peak] .radar-meter-fill {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--element, var(--accent)) 60%, transparent);
+}
+
+.radar-raw {
+  padding: 5px 0;
+  text-align: right;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.radar-values tr[data-active] .radar-raw,
+.radar-values tr[data-peak] .radar-raw {
+  color: var(--text);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* -------------------------------------------- de onde saem estes números */
+
+.why ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/*
+ * Rótulo e valor na primeira linha, motivo embaixo ocupando a largura toda: o
+ * motivo é frase, não dado tabular, e espremê-lo numa coluna o tornaria ilegível
+ * exatamente nos casos mais interessantes (nomes longos de repositório).
+ */
+.why li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-tint);
+  /* Trilho do tipo na borda de dentro: a lista de derivações é o bloco mais
+     repetido da página, e é onde a temperatura se acumula sem pesar. */
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--element, transparent) 55%, transparent);
+}
+
+.why-label {
+  color: var(--text-faint);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  align-self: center;
+}
+
+.why-value {
+  color: var(--element, var(--text));
+  font-size: 15px;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  /*
+   * Flex à direita em vez de `text-align`: com o disco do tipo dentro, alinhar
+   * texto não alinharia a imagem, e o ícone descia da linha de base. Só as três
+   * linhas de elemento têm ícone, e as outras quatro continuam onde estavam
+   * porque `justify-content: flex-end` faz o mesmo que `text-align: right` para
+   * um filho só.
+   */
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/*
+ * Os SVGs são discos redondos com glifo branco (o mesmo arquivo de onde a cor
+ * base do tipo foi extraída). `flex: none` porque num nome longo — "Rara
+ * Ilustrada Especial" ao lado de um tipo — o flex do pai espremeria o disco em
+ * elipse antes de quebrar a linha.
+ */
+.type-icon {
+  flex: none;
+  display: inline-block;
+  vertical-align: -0.15em;
+}
+
+/*
+ * O tipo, na linha sob o nome da carta. `inline-flex` mantém o disco colado ao
+ * nome do tipo quando a linha quebra: sem ele, o ícone pode terminar sozinho no
+ * fim de uma linha e o nome começar na seguinte.
+ */
+.headline-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.why-reason {
+  grid-column: 1 / -1;
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* ------------------------------------------------------ abertura de pacote */
+
+/*
+ * O visitante rasga a tira serrilhada e a carta aparece atrás. Toda a
+ * coreografia é `clip-path` + `transform`; o React só troca `data-stage`.
+ *
+ * O fundo vem quase opaco e ainda borra atrás de si: a página que já tem a
+ * carta visível (revisitar, voltar) não deve deixar o status vazar antes da
+ * revelação. A camada escura já esconde quase tudo — o que sobra, borrado,
+ * deixa de se ler como carta.
+ */
+
+.pack {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  background: rgb(9 11 15 / 0.92);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  animation: pack-in 220ms ease both;
+}
+
+/* Sinaliza o fim da sequência para o React desmontar o overlay. */
+.pack[data-stage="opening"] {
+  animation: pack-finish 320ms ease 620ms both;
+}
+
+@keyframes pack-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pack-finish {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.pack-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.pack-wrapper {
+  position: relative;
+  width: 280px;
+  height: 392px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/*
+ * Camada que respira. Separada do botão de propósito: o alvo de clique precisa
+ * ficar imóvel — elemento em movimento perpétuo nunca assenta para automação
+ * nem para quem tem dificuldade motora.
+ */
+.pack-float {
+  position: absolute;
+  inset: 0;
+  display: block;
+  animation: pack-idle 3.4s ease-in-out infinite;
+}
+
+.pack-wrapper:disabled {
+  cursor: default;
+}
+
+.pack-wrapper:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 8px;
+}
+
+/* Respiração de espera: sinaliza que o objeto é interativo sem pedir nada. */
+@keyframes pack-idle {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.pack-body {
+  position: absolute;
+  inset: 34px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(155deg, var(--bg-raised) 0%, var(--bg-sunken) 62%, var(--bg-raised) 100%);
+  border: 1px solid var(--border-strong);
+  border-top: 0;
+  /* Dentes complementares aos da tira, para a costura fechar. */
+  clip-path: polygon(
+    0% 6%, 6% 0%, 14% 6%, 22% 0%, 30% 6%, 38% 0%, 46% 6%, 54% 0%,
+    62% 6%, 70% 0%, 78% 6%, 86% 0%, 94% 6%, 100% 0%, 100% 100%, 0% 100%
+  );
+}
+
+/*
+  Mesmo emblema do cabeçalho e do favicon; o desenho e a máscara vêm da regra
+  agrupada com `.brand-mark`, aqui fica só a medida. Bem maior que os 24px de
+  lá porque o pacote é uma superfície grande e a marca é o único elemento
+  gráfico dele: a 46px ela fica tímida no meio da face vazia, e a 72 começa a
+  disputar com o próprio pacote e a apertar o rótulo embaixo. 58 é onde a
+  largura do emblema encosta na do "PACOTE DE EXPANSÃO" e os dois viram um
+  bloco só.
+*/
+.pack-mark {
+  width: 58px;
+  height: 58px;
+}
+
+.pack-brand {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 3px;
+}
+
+.pack-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 46px;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(120deg, var(--accent) 0%, #ffe08a 48%, var(--accent) 100%);
+  clip-path: polygon(
+    0% 0%, 100% 0%, 100% 58%, 94% 100%, 86% 58%, 78% 100%, 70% 58%,
+    62% 100%, 54% 58%, 46% 100%, 38% 58%, 30% 100%, 22% 58%, 14% 100%,
+    6% 58%, 0% 100%
+  );
+  transform-origin: 0% 50%;
+}
+
+/* Luz vazando pela costura, só depois que a tira começa a sair. */
+.pack-glow {
+  position: absolute;
+  top: 26px;
+  left: 0;
+  right: 0;
+  height: 150px;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    rgb(255 255 255 / 0.95),
+    rgb(255 236 170 / 0.5) 46%,
+    transparent 78%
+  );
+}
+
+.pack[data-stage="opening"] .pack-float {
+  animation: none;
+}
+
+.pack[data-stage="opening"] .pack-strip {
+  animation: pack-tear 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pack[data-stage="opening"] .pack-glow {
+  /*
+   * A luz dispara de uma vez (pico em 20%) e se mantém acesa durante a queda —
+   * é ela que dá contorno ao pacote escuro caindo sobre o overlay escuro. Sem
+   * esta sustentação a queda inteira acontece em silhueta.
+   */
+  animation: pack-leak 700ms ease-out both;
+}
+
+.pack[data-stage="opening"] .pack-body {
+  /* Acelera na queda (gravidade) em vez de desacelerar. */
+  animation: pack-fall 700ms cubic-bezier(0.55, 0, 1, 0.45) 180ms both;
+}
+
+@keyframes pack-tear {
+  to {
+    /*
+     * Arremesso maior que o original (46%, -128%): a tira precisa sair de cena
+     * de verdade, e não só virar para o lado. O voo para cima e para a direita
+     * é o que diz "rasguei por aqui".
+     */
+    transform: translate(85%, -185%) rotate(36deg);
+    opacity: 0;
+  }
+}
+
+@keyframes pack-leak {
+  20% {
+    opacity: 1;
+    transform: scaleY(2.6) scaleX(1.12);
+  }
+  70% {
+    opacity: 0.55;
+    transform: scaleY(2.9) scaleX(1.15);
+  }
+  to {
+    opacity: 0;
+    transform: scaleY(3) scaleX(1.18);
+  }
+}
+
+@keyframes pack-fall {
+  /*
+   * A embalagem cai com gravidade, não desliza: a curva acelera no início
+   * (ease-in) em vez de desacelerar, e o corpo desce bem mais do que os 58%
+   * originais, que mal saíam do lugar. A rotação e o encolhimento leve lêem
+   * como corpo solto tombando, e a opacidade só some no fim — ficar visível
+   * durante a queda é o que faz ela ser uma queda.
+   *
+   * O brilho cresce no fim de propósito: a luz que vazou pelo rasgo ilumina a
+   * embalagem por dentro enquanto ela cai. Corpo escuro caindo sobre o overlay
+   * escuro é silhueta — um corpo que clareia em queda é o que se lê.
+   */
+  0%,
+  70% {
+    opacity: 1;
+    filter: brightness(1.05);
+  }
+  to {
+    transform: translateY(200%) rotate(-14deg) scale(0.92);
+    opacity: 0;
+    filter: brightness(1.4);
+  }
+}
+
+.pack-hint {
+  color: var(--text-faint);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.pack[data-stage="opening"] .pack-hint {
+  opacity: 0;
+}
+
+/* Visível desde o primeiro quadro: a animação toca em toda visita (RFC 7.2). */
+.pack-skip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 20px;
+  cursor: pointer;
+}
+
+.pack-skip:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+/*
+ * A regra global de reduced-motion zera `animation-duration`, mas não o
+ * `animation-delay` — sem isto o overlay ficaria parado esperando um atraso que
+ * já não tem animação nenhuma para cobrir.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .pack,
+  .pack * {
+    animation-delay: 0s !important;
+  }
+}
+
+/* --------------------------------------------------------- faixa de apoio */
+
+/*
+ * Fica acima do rodapé, com peso de bloco em vez de link de texto. Nunca entra
+ * na imagem exportada (RFC 9.6) — vive só no site.
+ */
+.support-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin: 8px 0 24px;
+  padding: 24px 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+}
+
+.support-copy h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.3px;
+}
+
+.support-copy p {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  max-width: 46ch;
+}
+
+.support-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.support-star {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.support-star:hover {
+  border-color: var(--accent);
+}
+
+.support-star-glyph {
+  color: var(--accent);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.support-star-label {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+/* O número só existe quando a API respondeu; sem ele o rótulo fica sozinho. */
+.support-star-label b {
+  color: var(--text-faint);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* -------------------------------------------------------------------- home */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 24px;
+  max-width: 620px;
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 44px);
+  line-height: 1.1;
+  letter-spacing: -1px;
+}
+
+.hero p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 17px;
+}
+
+.search-form {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+/*
+ * Link de OAuth "Avalie o seu próprio GitHub". Só aparece quando as env vars
+ * de OAuth estão configuradas. Segue o visual dos ghost-link mas com cor de
+ * destaque para chamar atenção na home.
+ */
+.oauth-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 8px 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+}
+
+.oauth-link:hover {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.search-form input,
+.battle-form input {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-sunken);
+  color: var(--text);
+}
+
+.search-form input:focus-visible,
+.battle-form input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Dentro do painel quem manda é o tipo; o amarelo da marca fica para a home. */
+.card-panel .battle-form input:focus-visible {
+  outline-color: var(--element, var(--accent));
+}
+
+/* ----------------------------------------------- autocomplete por nome */
+
+.search-input-wrap {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.search-input {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-sunken);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.search-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.15);
+}
+
+/*
+ * 16px no toque, e nada menos.
+ *
+ * O Safari do iOS dá zoom na página inteira quando o campo que recebe foco tem
+ * corpo abaixo de 16px — e não desfaz o zoom ao sair dele. Nos 15px daqui, tocar
+ * na busca deixava a pessoa com a página ampliada e rolando de lado, com um
+ * gesto de pinça de saldo. É o único jeito de evitar: o `maximum-scale=1` que
+ * às vezes se vê no lugar disto desliga o zoom manual da página, que é recurso
+ * de acessibilidade.
+ *
+ * O gatilho é `pointer: coarse`, não uma largura: quem dá o zoom é o aparelho de
+ * toque, e um iPad em retrato tem 768px de largura com o mesmo comportamento.
+ */
+@media (pointer: coarse) {
+  .search-input {
+    font-size: 16px;
+  }
+}
+
+.search-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  box-shadow: 0 18px 50px rgba(25, 21, 33, 0.25);
+  overflow: hidden;
+  animation: dropdown-in 150ms ease both;
+}
+
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.search-dropdown-status {
+  padding: 10px 14px;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+
+.search-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.search-dropdown-item:hover {
+  background: var(--bg-sunken);
+}
+
+.search-dropdown-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-sunken);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.search-dropdown-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.search-dropdown-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-dropdown-login {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * `button[type="submit"]`, e não `button`.
+ *
+ * O autocomplete mora **dentro** do formulário, e cada sugestão dele é um
+ * `<button>`. Com o seletor solto, esta regra alcançava as seis: `.search-form
+ * button` (0,1,1) ganha de `.search-dropdown-item` (0,1,0) na cascata, e a lista
+ * inteira saía pintada de amarelo, com o padding do botão de envio. O `:hover`
+ * do item (0,2,0) voltava a vencer, então a linha sob o cursor era a única
+ * escura — o que fazia o sintoma parecer intencional.
+ *
+ * O tipo é o critério certo porque é o que de fato separa os dois: um envia o
+ * formulário, os outros escolhem um nome.
+ */
+.search-form button[type="submit"],
+.battle-form button[type="submit"] {
+  padding: 11px 20px;
+  border-radius: var(--radius);
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 28px;
+}
+
+.sample {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ------------------------------------------------ a home em uma tela só */
+
+/*
+ * A home não rola. É a única página do site em que isso faz sentido: ela tem
+ * três coisas para dizer (o que é, como usar, como é o resultado) e as três
+ * cabem juntas — enquanto a página de uma carta tem stats, derivações, embed e
+ * batalha, que não cabem nem deveriam.
+ *
+ * Tudo aqui está preso ao mesmo eixo vertical: título, descrição, busca e as
+ * três cartas dividem o mesmo centro, e cabeçalho e faixa de apoio fecham a
+ * composição em cima e embaixo com o mesmo fio de 1px. O alinhamento é o que
+ * substitui a decoração que a página não tem.
+ */
+
+/*
+ * A trama do `DitherBackground` (React Bits). Fixa, atrás de tudo e sem eventos:
+ * ela não é interface, é atmosfera.
+ *
+ * `z-index: -1` funciona porque nada no caminho até a raiz cria contexto de
+ * empilhamento — o canvas cai atrás do conteúdo do documento e ainda assim
+ * **na frente** do fundo da página, que é onde a onda precisa estar para
+ * compor com `--bg` em vez de substituí-lo.
+ */
+.dither {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.5;
+
+  /*
+   * O buffer tem o tamanho em pixels de CSS e o navegador o estica para os
+   * pixels do aparelho. Sem isto ele interpola, e a interpolação borra
+   * justamente a única coisa que a trama tem: a borda dura da célula.
+   */
+  image-rendering: pixelated;
+
+  /*
+   * Buraco no meio. A trama existe para o quadro respirar, não para o título
+   * competir com ela — a máscara a apaga onde o texto e as cartas moram e a
+   * devolve inteira nas bordas, que é onde uma moldura deve estar.
+   */
+  -webkit-mask-image: radial-gradient(
+    ellipse 72% 58% at 50% 46%,
+    transparent 6%,
+    rgb(0 0 0 / 0.45) 44%,
+    #000 84%
+  );
+  mask-image: radial-gradient(
+    ellipse 72% 58% at 50% 46%,
+    transparent 6%,
+    rgb(0 0 0 / 0.45) 44%,
+    #000 84%
+  );
+}
+
+/*
+ * O corte de altura, e não de largura.
+ *
+ * Abaixo disto (celular deitado, janela achatada) travar a home em 100dvh não
+ * deixa nada caber — só espreme. Lá ela volta a rolar, que é o comportamento
+ * honesto: "sem scroll" é uma promessa sobre a composição, não sobre a régua.
+ */
+@media (min-height: 560px) {
+  /*
+   * A altura já está resolvida; a barra de rolagem seria só um resíduo de
+   * arredondamento aparecendo e sumindo.
+   *
+   * `overflow-y`, e não o atalho `overflow`: o eixo horizontal já é cortado lá
+   * em cima, na regra que existe para o pacote não sair do centro no telefone, e
+   * o atalho aqui apagaria aquilo justamente na home. Pelo mesmo motivo o corte
+   * é `clip` e vai nos dois elementos — a raiz propaga o próprio valor para o
+   * viewport em vez de aplicá-lo em si, então quem corta de verdade é o `body`,
+   * e só depois de a linha da raiz tirá-lo do papel de propagador.
+   */
+  html:has(.shell[data-landing]),
+  body:has(.shell[data-landing]) {
+    overflow-y: clip;
+  }
+
+  .shell[data-landing] {
+    height: 100dvh;
+  }
+
+  .shell[data-landing] .shell-header {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* O miolo toma o que sobra e centra dentro dele — é daqui que vem o eixo. */
+  .shell[data-landing] .shell-main {
+    flex: 1;
+    min-height: 0;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(20px, 4.5vh, 52px);
+    padding: 0;
+  }
+
+  .shell[data-landing] .hero {
+    align-items: center;
+    text-align: center;
+    gap: clamp(8px, 1.6vh, 16px);
+    padding-top: 0;
+    max-width: 38rem;
+  }
+
+  /*
+   * Cresce com a altura, mas com teto na largura.
+   *
+   * O que aperta esta página é a altura — daí o `vh` mandar. Sozinho ele erra
+   * nos dois extremos: no celular em pé (844 de altura, 390 de largura) o título
+   * fica maior do que a coluna comporta e quebra em quatro linhas, e numa janela
+   * baixa e larga ele encolhe sem precisar. O `min` com `vw` é o teto que faltava.
+   */
+  .shell[data-landing] .hero h1 {
+    font-size: clamp(26px, min(4.4vh, 8vw), 44px);
+    text-wrap: balance;
+  }
+
+  .shell[data-landing] .hero p {
+    font-size: clamp(14px, 1.9vh, 17px);
+    max-width: 44ch;
+    text-wrap: balance;
+  }
+
+  /* Sem quebra: a busca é uma peça só, e o botão descendo para uma segunda
+     linha desfaz o eixo central na única linha que tem duas coisas. */
+  .shell[data-landing] .search-form {
+    width: 100%;
+    max-width: 27rem;
+    margin-top: clamp(4px, 1.2vh, 12px);
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+
+  /* Quem cede largura é o campo, que tem `min-width: 0` para isso. O rótulo do
+     botão quebrado ao meio ("Gerar / carta") é o que acontece sem esta linha. */
+  .shell[data-landing] .search-form button {
+    white-space: nowrap;
+  }
+
+  /*
+   * As três encostadas, como cartas na mão.
+   *
+   * Largura tomada pelo menor de três limites: o teto de 224px, o que cabe na
+   * largura da janela e o que cabe na altura dela. A carta é 5:7, então largura
+   * é o único número a controlar — a altura vem junto.
+   *
+   * `flex` e não `grid`: o encaixe é feito com margem negativa, e três colunas
+   * de grade com margem negativa continuam reservando a largura da coluna
+   * inteira — a fileira ficaria descentrada por duas sobreposições.
+   */
+  .shell[data-landing] .samples {
+    --sample-w: min(224px, (100vw - 40px) / 3, 22vh);
+    /*
+     * Quanto cada carta avança sobre a vizinha, de cada lado. Baixo de
+     * propósito: os PS ficam no canto superior direito da arte, e passando de
+     * ~4% a vizinha começa a comer o número.
+     */
+    --sample-lap: calc(var(--sample-w) * 0.04);
+
+    display: flex;
+    justify-content: center;
+    gap: 0;
+  }
+
+  /* O rótulo é um identificador do GitHub, e passa a ser desenhado como um:
+     mesma mono da busca logo acima, que é onde ele seria digitado. */
+  .shell[data-landing] .sample {
+    position: relative;
+    width: var(--sample-w);
+    margin-inline: calc(var(--sample-lap) * -1);
+    gap: clamp(6px, 1.2vh, 12px);
+    font-family: var(--font-mono);
+    font-size: clamp(11px, 1.5vh, 13.5px);
+    font-weight: 500;
+    letter-spacing: -0.2px;
+    transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /*
+   * A carta apontada sai da pilha: sobe, vem para a frente e empurra as outras
+   * duas para fora. É o gesto de tirar uma carta da mão — e resolve o custo da
+   * sobreposição, que é justamente esconder a borda da vizinha.
+   *
+   * O afastamento é maior que a sobreposição (×3), então o vão abre de verdade
+   * em vez de só desencostar.
+   */
+  .shell[data-landing] .sample:hover,
+  .shell[data-landing] .sample:focus-visible {
+    z-index: 2;
+  }
+
+  /*
+   * Quem sobe é a carta, não o item inteiro: os três rótulos estão numa linha
+   * de base só, e levantar um deles junto quebraria justamente o alinhamento
+   * que esta página existe para ter. O deslocamento lateral fica no item —
+   * ali o rótulo *deve* acompanhar, porque ele pertence à carta que se afastou.
+   */
+  .shell[data-landing] .sample .tilt-scene {
+    transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .shell[data-landing] .sample:hover .tilt-scene,
+  .shell[data-landing] .sample:focus-visible .tilt-scene {
+    transform: translateY(-6%);
+  }
+
+  .shell[data-landing] .sample:hover ~ .sample,
+  .shell[data-landing] .sample:focus-visible ~ .sample {
+    transform: translateX(calc(var(--sample-lap) * 3));
+  }
+
+  /*
+   * As de trás. Irmão anterior não tem combinador — `:has(~ …)` é o que
+   * pergunta "existe uma carta apontada depois de mim?" e é a única forma de o
+   * afastamento valer para os dois lados sem duplicar a marcação.
+   */
+  .shell[data-landing] .sample:has(~ .sample:hover),
+  .shell[data-landing] .sample:has(~ .sample:focus-visible) {
+    transform: translateX(calc(var(--sample-lap) * -3));
+  }
+
+  .shell[data-landing] .shell-footer {
+    padding: 12px 0;
+  }
+}
+
+/*
+ * Faixa de apoio em uma linha. Fora da media query de propósito: quando a home
+ * rola, ela continua sendo a versão curta — a descrição saiu porque nesta
+ * página ela era redundante, não porque faltava espaço.
+ */
+.support-band[data-compact] {
+  margin: 0 0 14px;
+  padding: 12px 18px;
+  gap: 14px;
+  /*
+   * Translúcida, porque a trama passa por trás. Uma superfície opaca aqui
+   * recortaria um retângulo cego no fundo, bem na borda de baixo, que é onde a
+   * onda está mais forte.
+   */
+  background: color-mix(in srgb, var(--bg-raised) 74%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.support-band[data-compact] .support-copy h2 {
+  font-size: 15px;
+}
+
+.support-band[data-compact] .support-star,
+.support-band[data-compact] .button {
+  padding: 7px 14px;
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------ carta 3D */
+
+/*
+ * O canto da carta é proporcional a ela, e não a um número fixo.
+ *
+ * Os 16px foram desenhados para a carta grande da página de perfil, onde ela tem
+ * 340px de largura. Na home, a mesma carta aparece a 200 ou a 110 — e 16px ali é
+ * quase 15% da largura: o canto começa a comer a moldura impressa no PNG, que
+ * tem o próprio raio, e as duas curvas deixam de coincidir.
+ *
+ * `cqw` porque a medida certa é a largura da própria carta, e nenhuma unidade
+ * fora de container query sabe disso: `%` em `border-radius` mede largura na
+ * horizontal e **altura** na vertical, o que numa carta 5:7 devolve um canto
+ * elíptico. Os 4.7% reproduzem exatamente os 16px nos 340 de origem, então a
+ * página de perfil não muda de aparência.
+ */
+.tilt-scene {
+  container-type: inline-size;
+  --tilt-radius: 4.7cqw;
+
+  perspective: 1100px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.tilt-card {
+  position: relative;
+  border-radius: var(--tilt-radius);
+
+  /*
+   * `--active` vai de 0 a 1 no laço de rAF do TiltCard e é o dimmer de toda a
+   * pilha: inclinação, elevação, brilho e espectro leem daqui. Uma variável só
+   * garante que tudo acenda e apague junto, sem transição de CSS competindo com
+   * a interpolação do JS.
+   */
+  --active: 0;
+  --foil: 0;
+
+  transform: translateZ(calc(var(--active) * 26px)) rotateX(var(--tilt-x, 0deg))
+    rotateY(var(--tilt-y, 0deg));
+
+  /*
+   * `backwards` e nao `both`.
+   *
+   * Com `both`, o quadro 100% desta animacao (`transform: none`) continua valendo
+   * depois que ela termina, e animacao vence declaracao normal na cascata — o
+   * `transform` acima nunca chegava a ser aplicado. A carta ficava permanentemente
+   * chapada por mais que o JS escrevesse `--tilt-x`. `backwards` cobre so o que o
+   * `both` existia para cobrir (o estado inicial antes do primeiro quadro) e
+   * devolve o controle do transform assim que a revelacao acaba.
+   */
+  animation: reveal 720ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  will-change: transform;
+}
+
+.tilt-card img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--tilt-radius);
+  /*
+   * A sombra cresce com a elevação: carta levantada projeta sombra maior e mais
+   * difusa. Sem isso o `translateZ` lê como zoom, não como altura.
+   */
+  filter: drop-shadow(
+    0 calc(18px + var(--active) * 16px) calc(34px + var(--active) * 26px)
+      rgb(0 0 0 / calc(0.45 + var(--active) * 0.2))
+  );
+}
+
+.tilt-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--tilt-radius);
+  pointer-events: none;
+  opacity: var(--active);
+  /*
+   * Bem mais discreto do que era quando esta camada estava sozinha. Com a pilha
+   * holo por cima, um borrão branco largo só soma névoa: as três camadas de foil
+   * já clareiam a região do ponteiro, e o brilho da fonte de luz vira um ponto
+   * quente pequeno em vez do reflexo inteiro.
+   */
+  background: radial-gradient(
+    circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgb(255 255 255 / 0.2),
+    transparent 38%
+  );
+}
+
+/* ---------------------------------------------------------- virar a carta */
+
+/*
+ * Eixo do flip. Vive num filho do `.tilt-card` de propósito: o tilt e a
+ * revelação escrevem `transform` no pai, e o `rotateY(180deg)` aqui não pode
+ * disputar o mesmo eixo. `preserve-3d` deixa as duas faces compartilharem a
+ * perspectiva do `.tilt-scene`.
+ */
+.tilt-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tilt-inner[data-flipped] {
+  transform: rotateY(180deg);
+}
+
+/*
+ * `backface-visibility: hidden` é o que esconde cada face quando ela olha para
+ * trás — sem isso o verso apareceria espelhado por cima da frente durante a
+ * meia-volta.
+ */
+.tilt-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.tilt-face-front {
+  position: relative;
+}
+
+.tilt-face-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  border-radius: var(--tilt-radius);
+}
+
+/*
+ * O verso é vetorial e já vem em 500×700, o mesmo 5:7 da frente, então não há
+ * nada para cortar nem para esticar. O `cover` fica como cinto de segurança: se
+ * um dia a arte voltar noutra proporção, ela recorta em vez de distorcer.
+ */
+.tilt-face-back img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/*
+ * ---------------------------------------------------------------- foil holo
+ *
+ * Camadas por cima do PNG, nunca dentro dele — a imagem exportada já carrega o
+ * seu próprio foil, gerado na build (RFC 7.1, 9.6).
+ *
+ * Todas herdam a mesma conta de opacidade: `--foil` (a raridade, fixa) × uma
+ * base em repouso + o que o ponteiro acrescenta. A carta nunca fica morta
+ * parada, mas só chega ao brilho cheio quando alguém a toca.
+ */
+.tilt-holo {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--tilt-radius);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tilt-holo > * {
+  position: absolute;
+  inset: 0;
+}
+
+/*
+ * Relevo especular: o grão de metal que reflete a luz do ponteiro.
+ *
+ * Mascarado em volta do ponteiro, e não espalhado pela carta inteira. Sem a
+ * máscara o relevo cobre os 500×700 num véu leitoso uniforme e o avatar
+ * desaparece atrás dele — o que é fisicamente errado, além de feio: relevo só
+ * acende onde a luz bate. A máscara é bem mais larga que a do espectro porque o
+ * reflexo difuso do metal se espalha mais que a refração.
+ */
+.tilt-foil {
+  mix-blend-mode: screen;
+  opacity: calc(var(--foil) * (0.07 + var(--active) * 0.25));
+  -webkit-mask-image: radial-gradient(
+    circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    #000 0%,
+    rgb(0 0 0 / 0.45) 38%,
+    transparent 74%
+  );
+  mask-image: radial-gradient(
+    circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    #000 0%,
+    rgb(0 0 0 / 0.45) 38%,
+    transparent 74%
+  );
+}
+
+.tilt-foil-svg {
+  width: 100%;
+  height: 100%;
+}
+
+/*
+ * Faixas de espectro — a camada que faz a carta ler como holográfica em vez de
+ * apenas brilhante.
+ *
+ * `mix-blend-mode: color`, e não `color-dodge` nem `hard-light`. Os dois foram
+ * tentados e falham pelo mesmo motivo: a arte destas cartas é clara (moldura
+ * pastel, avatar sobre fundo claro), então qualquer modo que some luz satura
+ * para branco e enevoa o nome, os stats e o rosto — foi exatamente o que a
+ * primeira versão desta camada fazia.
+ *
+ * `color` troca **só** matiz e saturação e mantém a luminosidade do que está
+ * embaixo. O texto preto continua preto, o contraste da arte não se move, e
+ * ainda assim a carta ganha as faixas de arco-íris de verdade. O brilho que o
+ * holo também precisa vem de outra camada (`.tilt-foil`), que é onde ele deve
+ * estar: cor e luz separadas, cada uma controlável sem estragar a outra.
+ *
+ * A máscara radial prende o espectro a um halo em volta do ponteiro. Espectro
+ * cobrindo a carta inteira lê como filtro de foto; concentrado num ponto que se
+ * move, lê como reflexo.
+ */
+.tilt-spectral {
+  mix-blend-mode: color;
+  opacity: calc(var(--foil) * var(--active) * 0.85);
+  /*
+   * As cores vêm das bandas do tier, via `--spectrum` (o TiltCard monta o
+   * gradiente de `foil.json`). O fallback é o arco-íris fixo que existia antes,
+   * para o caso de o JS não chegar a escrever a variável.
+   */
+  background: var(
+    --spectrum,
+    repeating-linear-gradient(
+      112deg,
+      hsl(348 92% 58%) 0%,
+      hsl(45 96% 58%) 5%,
+      hsl(140 82% 54%) 10%,
+      hsl(192 94% 56%) 15%,
+      hsl(268 90% 62%) 20%,
+      hsl(320 92% 60%) 25%,
+      hsl(348 92% 58%) 30%
+    )
+  );
+  background-size: 220% 220%;
+  background-position: var(--holo-shift, 50%) var(--holo-drift, 50%);
+  -webkit-mask-image: radial-gradient(
+    circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    #000 0%,
+    rgb(0 0 0 / 0.45) 28%,
+    transparent 58%
+  );
+  mask-image: radial-gradient(
+    circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    #000 0%,
+    rgb(0 0 0 / 0.45) 28%,
+    transparent 58%
+  );
+}
+
+/* Lâmina diagonal: o reflexo duro da fonte de luz varrendo a superfície. */
+.tilt-sheen {
+  mix-blend-mode: overlay;
+  opacity: calc(var(--foil) * (0.08 + var(--active) * 0.24));
+  background: linear-gradient(
+    108deg,
+    transparent 36%,
+    rgb(255 255 255 / 0.72) 47%,
+    rgb(255 255 255 / 0.22) 53%,
+    transparent 64%
+  );
+  background-size: 260% 100%;
+  background-position: var(--sheen-shift, 50%) center;
+}
+
+/*
+ * Granulado fixo. Não se move e não reage — existe só para quebrar a lisura dos
+ * gradientes acima, que sem ele denunciam CSS à primeira vista. Data URI porque
+ * um request de rede para 400 bytes de ruído não se justifica.
+ */
+.tilt-grain {
+  mix-blend-mode: overlay;
+  opacity: calc(var(--foil) * 0.16);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='0.55'/></svg>");
+}
+
+/*
+ * ------------------------------------------------------------ padrão do eixo
+ *
+ * A quinta camada, e a que carrega o segundo eixo do sistema. O tier decide
+ * **quanto** brilha (`--foil`); o eixo decide **como** — e é isso que faz duas
+ * cartas do mesmo tier deixarem de ser a mesma carta.
+ *
+ * **A geometria é o próprio PNG do impresso**, e não uma reimplementação em
+ * gradiente CSS. Foi tentado o contrário primeiro, e o resultado apareceu na
+ * primeira olhada: `repeating-linear-gradient` é periódico por definição, então
+ * o `cracked` saiu como treliça de papel milimetrado em vez de fratura, e o
+ * `cosmos` como grade de pontos em vez de céu. O impresso desenha 34 fraturas e
+ * 260 estrelas em posições irregulares, e CSS não tem como fazer isso.
+ *
+ * Mas o motivo maior nem é esse: duas descrições do mesmo desenho são duas
+ * coisas livres para divergir. É exatamente o defeito que `foil.json` foi criado
+ * para fechar quando a escada de intensidade existia em dois lugares com números
+ * diferentes. Aqui a solução é a mesma — **um desenho só, lido pelas duas
+ * pontas**: `scripts/build-assets.mjs` assa o PNG, `renderCard.tsx` o compõe na
+ * imagem e esta regra o reusa ao vivo.
+ *
+ * Duplicar a camada por cima do PNG é o que a pilha inteira já faz: o foil
+ * impresso também está lá embaixo, e o de cima existe para **reagir ao
+ * ponteiro**. É a mesma lógica de `.tilt-foil` e `.tilt-spectral`.
+ *
+ * `116%` de tamanho dá a margem que o deslocamento consome. A 100% o parallax
+ * arrastaria a borda do PNG para dentro da carta e apareceria um vinco.
+ */
+.tilt-pattern {
+  mix-blend-mode: overlay;
+  opacity: calc(var(--foil) * (0.06 + var(--active) * 0.34));
+  background-size: 116% 116%;
+  background-position: var(--holo-shift, 50%) var(--holo-drift, 50%);
+  background-repeat: no-repeat;
+}
+
+.tilt-holo[data-pattern="linear"] .tilt-pattern {
+  background-image: url("/assets/patterns/linear.png");
+}
+
+.tilt-holo[data-pattern="cosmos"] .tilt-pattern {
+  background-image: url("/assets/patterns/cosmos.png");
+}
+
+.tilt-holo[data-pattern="confetti"] .tilt-pattern {
+  background-image: url("/assets/patterns/confetti.png");
+}
+
+.tilt-holo[data-pattern="cracked"] .tilt-pattern {
+  background-image: url("/assets/patterns/cracked.png");
+}
+
+/* O leque é ancorado na carta, não no ponteiro: raio que desliza lateralmente
+   denuncia que é textura. Aqui o que se move por cima dele é a luz das outras
+   camadas, que é como um foil radial de verdade se comporta. */
+.tilt-holo[data-pattern="tinsel"] .tilt-pattern {
+  background-image: url("/assets/patterns/tinsel.png");
+  background-size: 100% 100%;
+  background-position: 50% 50%;
+}
+
+/*
+ * Relevo gravado, nos três tiers do topo. Mesmo princípio do padrão: o desenho é
+ * o PNG que a build já assou, não uma segunda descrição dele em CSS.
+ *
+ * Não segue o ponteiro, e é a única camada da pilha que não segue: gravação é da
+ * superfície do papel e não se move. O que anda por cima dela é a luz das outras
+ * camadas, e é justamente esse contraste — textura parada, brilho em movimento —
+ * que faz o relevo ler como relevo.
+ */
+.tilt-engraved {
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--foil) * (0.45 + var(--active) * 0.4));
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.tilt-holo[data-texture="ultra_rare"] .tilt-engraved {
+  background-image: url("/assets/textures/ultra_rare.png");
+}
+
+.tilt-holo[data-texture="special_illustration_rare"] .tilt-engraved {
+  background-image: url("/assets/textures/special_illustration_rare.png");
+}
+
+.tilt-holo[data-texture="hyper_rare"] .tilt-engraved {
+  background-image: url("/assets/textures/hyper_rare.png");
+}
+
+/*
+ * No full-art o espectro e a lâmina recuam — mesma correção que `FULL_ART_SPECTRUM`
+ * fez no PNG assado, e pela mesma razão exata.
+ *
+ * A calibragem original supõe uma face clara embaixo, onde um véu de cor pousa
+ * bem. No full-art não há face: a carta inteira é retrato, e o mesmo véu apaga um
+ * rosto. Deixar só o impresso corrigido faria o site desmentir a carta que ele
+ * está exibindo, que é o defeito que estas duas camadas existem para não ter.
+ */
+.tilt-holo[data-fullart] .tilt-spectral {
+  opacity: calc(var(--foil) * var(--active) * 0.42);
+}
+
+.tilt-holo[data-fullart] .tilt-sheen {
+  opacity: calc(var(--foil) * (0.05 + var(--active) * 0.13));
+}
+
+/* Fio de luz na borda, como o corte metálico de uma carta de verdade. */
+.tilt-card[data-foil]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--tilt-radius);
+  pointer-events: none;
+  padding: 1px;
+  opacity: calc(var(--foil) * (0.25 + var(--active) * 0.6));
+  background: linear-gradient(
+    calc(120deg + var(--tilt-y, 0deg)),
+    rgb(255 255 255 / 0.9),
+    rgb(255 255 255 / 0.1) 45%,
+    rgb(255 255 255 / 0.75)
+  );
+  /* Máscara xor: pinta só a moldura de 1px, e não o miolo. */
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+/*
+ * Revelação: toca em toda visita, sem estado salvo por visitante (RFC 7.2).
+ * Vale só para a experiência ao vivo — a imagem exportada nunca é animada.
+ */
+@keyframes reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.94) rotateX(12deg);
+    filter: brightness(1.7) saturate(0.35);
+  }
+  60% {
+    filter: brightness(1.12) saturate(1);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+/*
+ * Sem movimento, o foil vira brilho estático em vez de sumir (docs/foil-especular.md).
+ * A regra global já zera durações; o que falta é impedir que a carta fique
+ * apagada esperando um ponteiro cujo efeito foi desligado.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .tilt-card {
+    --active: 0.5;
+    transform: none;
+  }
+
+  .tilt-spectral,
+  .tilt-glare {
+    opacity: 0;
+  }
+}
+
+/* --------------------------------------------------------- painel da carta */
+
+/*
+ * Três colunas com a carta ao centro: ela é o eixo da página, não um item
+ * encostado na margem. As laterais têm a mesma largura para o equilíbrio não
+ * depender de quanto texto cada lado recebeu.
+ */
+.card-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+
+  /*
+   * Escapa da largura do shell. Três colunas em 1080px espremem as laterais até
+   * o texto vazar; a carta sozinha já ocupa 340px do meio. O `100vw` com margem
+   * negativa alarga só esta página, sem mexer no shell das outras.
+   */
+  width: min(1360px, 100vw - 40px);
+  margin-inline: calc(50% - min(680px, 50vw - 20px));
+}
+
+/*
+ * Auréola do elemento atrás da carta.
+ *
+ * A cor do tipo já existe em `--element` (o `CardPanel` a define no painel
+ * inteiro), mas até aqui ela só aparecia em texto de 13px — a página ficava
+ * idêntica para uma carta de Fogo e uma de Água, com o fundo cinza-azulado do
+ * produto valendo para as dezoito. A auréola dá o ambiente sem tocar na carta:
+ * é luz **atrás** dela, não em cima, e por isso não briga com o PNG exportado
+ * nem com o foil.
+ *
+ * `position: absolute` num pseudo-elemento em vez de `box-shadow` no `img`:
+ * sombra colorida acompanharia a inclinação da carta e a auréola tem que ficar
+ * parada, senão vira brilho grudado e denuncia que a carta é uma imagem plana.
+ */
+.card-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.card-center::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  /* Larga o suficiente para vazar da carta sem alcançar as colunas de texto. */
+  left: 50%;
+  top: 40px;
+  width: 620px;
+  height: 620px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  /*
+   * A primeira versão desta auréola era tímida demais para o papel que ela tem:
+   * depois do pacote, é ela que diz de que elemento é a carta antes de alguém
+   * ler qualquer palavra. O centro sobe de 34% para 46% e o meio estica até 38%,
+   * para a mancha ler como ambiente do tipo e não como um brilho encostado.
+   */
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--element, #f2c94c) 46%, transparent) 0%,
+    color-mix(in srgb, var(--element, #f2c94c) 17%, transparent) 38%,
+    transparent 72%
+  );
+}
+
+.card-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-width: 0;
+}
+
+/* A coluna esquerda alinha à direita, mirando a carta. */
+.card-aside-left {
+  text-align: right;
+}
+
+.card-aside-left .why li {
+  text-align: right;
+}
+
+.card-aside-left .why-label {
+  order: 2;
+}
+
+.card-aside-left .why-value {
+  order: 1;
+  text-align: left;
+  /*
+   * A coluna esquerda é espelhada: o valor vai para a borda de fora, longe do
+   * rótulo. Desde que `.why-value` virou flex (para o disco do tipo assentar na
+   * linha), `text-align` sozinho não move mais nada — sem esta linha o valor
+   * cola no rótulo e o espelho se desfaz.
+   */
+  justify-content: flex-start;
+}
+
+/* `order` reordena todos os itens do grid: sem isto o motivo sobe para cima do
+   valor, porque o padrão 0 vem antes do 1 e do 2 acima. */
+.card-aside-left .why-reason {
+  order: 3;
+}
+
+/*
+ * A tabela de valores também espelha, pela mesma razão que as derivações: nesta
+ * coluna tudo mira a carta, e uma tabela lendo da esquerda para a direita no
+ * meio de um bloco alinhado à direita denuncia que ela foi colada depois.
+ *
+ * `direction: rtl` na tabela e `ltr` nas células inverte a **ordem das colunas**
+ * sem mexer no DOM — a marcação continua rótulo → barra → valor, que é a ordem
+ * que o leitor de tela deve ouvir. Reordenar de verdade só para o olho custaria
+ * a semântica da tabela.
+ */
+.card-aside-left .radar-values {
+  direction: rtl;
+}
+
+.card-aside-left .radar-values th,
+.card-aside-left .radar-values td,
+.card-aside-left .radar-values caption {
+  direction: ltr;
+}
+
+.card-aside-left .radar-values caption,
+.card-aside-left .radar-values th[scope="row"] {
+  text-align: right;
+}
+
+.card-aside-left .radar-values th[scope="row"] {
+  padding: 5px 0 5px 10px;
+}
+
+/*
+ * O número **não** vai para a borda de fora como o valor das derivações vai.
+ * Coluna de número alinha pela direita, espelhada ou não: encostados na barra os
+ * dígitos empilham; jogados na borda esquerda, "254.470" e "2" ficam pendurados
+ * em pontos diferentes e não dá para comparar ordem de grandeza de relance.
+ */
+.card-aside-left .radar-raw {
+  padding: 5px 0 5px 10px;
+}
+
+/* A barra cresce da borda de fora para dentro, mirando a carta como o resto da
+   coluna. A ponta arredondada acompanha: é ela que marca onde o dado termina. */
+.card-aside-left .radar-meter-fill {
+  margin-left: auto;
+  border-radius: 3px 0 0 3px;
+}
+
+/* Embed e batalha voltam a ocupar a largura toda, abaixo das três colunas. */
+.card-panel > .card-side {
+  grid-column: 1 / -1;
+}
+
+/*
+ * Abaixo de 900px não há largura para três colunas: a carta sobe para o topo e
+ * as laterais viram uma pilha só. Simetria em coluna única é ruído.
+ */
+@media (max-width: 900px) {
+  .card-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .card-center {
+    order: -1;
+  }
+
+  .card-aside-left,
+  .card-aside-left .why li {
+    text-align: left;
+  }
+
+  .card-aside-left .why-label {
+    order: 0;
+  }
+
+  .card-aside-left .why-value {
+    order: 0;
+    text-align: right;
+    justify-content: flex-end;
+  }
+
+  /* Coluna única: o espelho se desfaz aqui também, senão a tabela fica sendo a
+     única coisa da página lendo da direita para a esquerda. */
+  .card-aside-left .radar-values {
+    direction: ltr;
+  }
+
+  .card-aside-left .radar-values caption,
+  .card-aside-left .radar-values th[scope="row"] {
+    text-align: left;
+  }
+
+  .card-aside-left .radar-values th[scope="row"] {
+    padding: 5px 10px 5px 0;
+  }
+
+  .card-aside-left .radar-raw {
+    padding: 5px 0;
+  }
+
+  .card-aside-left .radar-meter-fill {
+    margin-left: 0;
+    border-radius: 0 3px 3px 0;
+  }
+}
+
+.card-side {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-width: 0;
+}
+
+.card-headline {
+  text-align: center;
+}
+
+.card-headline h1 {
+  margin: 0;
+  font-size: 34px;
+  letter-spacing: -0.8px;
+}
+
+/*
+ * A tag, no mesmo papel que ocupa na carta: sufixo do nome, corpo pequeno, peso
+ * alto e tinta recuada. Ela informa, o nome identifica — em tinta cheia disputa
+ * a primeira leitura com um título de 34px logo ao lado.
+ *
+ * `baseline` e não `center`: alinhada pelo centro do h1 ela flutua acima da
+ * linha do nome, exatamente como o ícone de tipo flutuava no cabeçalho do PNG
+ * antes de ser ancorado pela base.
+ */
+.headline-tag {
+  margin-left: 10px;
+  color: var(--element, var(--text-muted));
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  vertical-align: baseline;
+}
+
+/*
+ * Selo da classe ex/Mega ex, colado ao nome. Pílula fina na cor do elemento
+ * (a mesma do tipo na linha de baixo): escala com o nome em vez de competir
+ * com ele. `vertical-align` para ficar no meio da linha de 34px do h1.
+ */
+.card-class {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 9px;
+  border: 1px solid var(--element, var(--text-muted));
+  border-radius: 999px;
+  color: var(--element, var(--text-muted));
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  vertical-align: middle;
+}
+
+/*
+ * Badge de contador (stars, forks). Pílula compacta que cabe ao lado do
+ * headline ou na row de share — reusa a linguagem visual de `.card-class`
+ * mas com fundo sutil em vez de borda.
+ */
+.stat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stat-badge-label {
+  color: var(--text-faint);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 11px;
+}
+
+.stat-badge-value {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0 0;
+}
+
+.card-headline p {
+  margin: 6px 0 0;
+  color: var(--element, var(--text-muted));
+  font-weight: 700;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.stat-grid dt {
+  color: var(--text-faint);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.stat-grid dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.embed h2,
+.battle-form h2,
+.repo-list h2,
+.battle-actions h2 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-faint);
+}
+
+/*
+ * Baixar e compartilhar. Os dois têm o mesmo peso de propósito: qual deles é o
+ * caminho certo depende do aparelho, não da intenção — no celular a folha nativa
+ * resolve tudo, no desktop o arquivo em mãos é que resolve.
+ */
+.share-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/*
+ * Largura natural, não `flex: 1`. O `.card-side` atravessa a grade inteira, e
+ * dois botões esticados nele viram duas faixas de 600px — peso de banner para
+ * uma ação secundária.
+ */
+.share-button {
+  flex: 0 0 auto;
+  min-width: 160px;
+  border: 1px solid var(--border-tint);
+  border-radius: var(--radius);
+  background: var(--surface-tint);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  padding: 11px 14px;
+  cursor: pointer;
+  transition: border-color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* A cor do tipo é o realce, como no resto do painel. */
+.share-button:hover {
+  border-color: var(--element, var(--border-strong));
+}
+
+.copy-field {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border-tint);
+  border-radius: var(--radius);
+  padding: 8px 8px 8px 12px;
+}
+
+.copy-field code {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  overflow-x: auto;
+  white-space: nowrap;
+  align-self: center;
+}
+
+.copy-field button {
+  border: 0;
+  border-radius: 7px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.battle-form-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.battle-form-modes {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-tint);
+  background: var(--bg-sunken);
+}
+
+.battle-form-modes button {
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: color 200ms ease, background 200ms ease;
+}
+
+.battle-form-modes button:hover:not(.is-active) {
+  color: var(--text);
+}
+
+.battle-form-modes button.is-active {
+  background: var(--element, var(--accent));
+  color: var(--accent-ink);
+}
+
+.owner-link a {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* ------------------------------------------------------ lista de repos */
+
+.repo-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+}
+
+.repo-list a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-tint);
+  border-radius: var(--radius);
+  text-decoration: none;
+  background: var(--surface-tint);
+}
+
+.repo-list a:hover {
+  border-color: var(--element, var(--border-strong));
+}
+
+.repo-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-meta {
+  display: flex;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.repo-meta em {
+  font-style: normal;
+}
+
+/* ------------------------------------------------------------- batalha */
+
+.replay {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.replay-fighters {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.replay-vs {
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--text-faint);
+}
+
+/*
+ * Os dois lutadores em coluna, com o "VS" entre eles.
+ *
+ * Em fileira, as barras são `flex: 1 1 240px` e o "VS" é conteúdo curto sem
+ * base flexível: quando a largura acaba, quem quebra para a linha de baixo são
+ * as barras, e o "VS" — que deveria ficar *entre* os dois — sobra pendurado no
+ * canto direito da primeira linha, ao lado do primeiro lutador. Medido a 390px:
+ * o rótulo terminava a 12px da borda da tela, sem nada à direita.
+ *
+ * Em coluna o problema não existe, porque a ordem do HTML já é A → VS → B: o
+ * "VS" volta a separar os dois, que é a única posição em que ele significa
+ * alguma coisa.
+ */
+@media (max-width: 560px) {
+  .replay-fighters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .replay-vs {
+    align-self: center;
+    font-size: 18px;
+  }
+}
+
+.fighter-bar {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  opacity: 0.7;
+  transition: opacity 240ms ease, border-color 240ms ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.fighter-bar[data-won] {
+  opacity: 1;
+  border-color: var(--accent);
+}
+
+.fighter-card-img {
+  width: 100px;
+  height: auto;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.fighter-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+}
+
+.fighter-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* O marcador do lado — mesma forma dos vértices do radar e das linhas do log.
+   `flex: none` para não achatar em elipse quando o nome é longo. */
+.side-mark {
+  flex: none;
+}
+
+.fighter-won {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.fighter-hp {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.fighter-hp span {
+  font-size: 26px;
+  font-weight: 900;
+}
+
+.fighter-hp i {
+  font-style: normal;
+  color: var(--text-faint);
+}
+
+.fighter-hp small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/*
+ * O medidor de PS.
+ *
+ * Trilho num passo mais claro da cor do lado, e não no cinza da borda: com o
+ * trilho neutro a barra é uma listra colorida em cima de um fundo qualquer, e
+ * "quase morto" difere de "quase inteiro" só pelo comprimento dessa listra. Com
+ * o trilho tingido, a barra inteira pertence ao lutador e o estado se lê de
+ * ponta a ponta.
+ */
+.fighter-track {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--side, var(--accent)) 18%, var(--bg-sunken));
+  overflow: hidden;
+}
+
+.fighter-fill,
+.fighter-ghost {
+  position: absolute;
+  inset: 0 auto 0 0;
+  height: 100%;
+  /* Quadrada na base, arredondada na ponta do dado. */
+  border-radius: 0 5px 5px 0;
+}
+
+.fighter-fill {
+  background: var(--side, var(--accent));
+  transition: width 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * O rastro do golpe: o pedaço que estava vivo até o turno anterior, desenhado
+ * onde ele estava e apagando em seguida.
+ *
+ * Sem ele, um golpe de 10 e um de 60 têm a mesma aparência — a barra encolhe nos
+ * dois casos, e o que mudou já passou quando o olho chega. O rastro é o dano do
+ * turno, na escala da barra, no lugar de onde ele saiu. `key={turn}` no React
+ * remonta o elemento a cada turno, que é o que reinicia a animação.
+ */
+.fighter-ghost {
+  background: color-mix(in srgb, var(--side, var(--accent)) 55%, transparent);
+  animation: hp-hit 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  pointer-events: none;
+}
+
+@keyframes hp-hit {
+  0% { opacity: 1; }
+  35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.replay-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+/*
+ * Trilho de 2px na cor de quem está atacando, na borda de dentro.
+ *
+ * O log é o único lugar da página onde os dois lados se alternam na mesma
+ * coluna, e sem marca de autoria cada linha lê como texto corrido — era preciso
+ * ler o nome até o fim para saber de quem era o turno. Com o trilho, a
+ * alternância de quem bate se vê antes de ler qualquer palavra.
+ */
+.replay-log li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--bg-raised);
+  box-shadow: inset 2px 0 0 var(--turn-side, transparent);
+  animation: log-in 260ms ease both;
+}
+
+.replay-log li[data-side="a"] {
+  --turn-side: var(--side-a);
+}
+
+.replay-log li[data-side="b"] {
+  --turn-side: var(--side-b);
+}
+
+.replay-log .side-mark {
+  align-self: center;
+}
+
+@keyframes log-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+.turn-index {
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.turn-body {
+  color: var(--text-muted);
+}
+
+.turn-body b {
+  color: var(--text);
+}
+
+.effective,
+.resisted {
+  margin-left: 6px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.effective {
+  color: var(--danger);
+}
+
+.resisted {
+  color: var(--text-faint);
+}
+
+.skip {
+  align-self: flex-start;
+  font-size: 13px;
+}
+
+.replay-result {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.replay-result em {
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+
+.battle-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 640px;
+}
+
+.battle-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* Barra de troca de versão (duelo v2 ⇄ ygo) acima das arenas ao vivo. */
+.mode-switch {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mode-switch a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: border-color 200ms ease, color 200ms ease;
+}
+
+.mode-switch a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ------------------------------------------------------ radar de batalha */
+
+.battle-radar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+}
+
+.battle-radar-caption h2 {
+  margin: 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.battle-radar-caption p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+/* Legenda sempre presente — são duas séries, e nenhuma identidade neste gráfico
+   pode depender de o leitor casar duas cores de memória. */
+.battle-radar-legend {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+/*
+ * O nome vai em token de texto, nunca na cor da série: azul e laranja funcionam
+ * como marca de 10px e são ruins como texto de 13px sobre a superfície escura.
+ * Quem carrega a identidade é o marcador ao lado — e ele é a **mesma forma**
+ * desenhada nos vértices do radar, não uma bolinha genérica, senão a legenda
+ * não explica a segunda pista.
+ */
+.battle-radar-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.battle-radar-legend-item svg {
+  flex: none;
+}
+
+.battle-radar-svg-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 260px;
+}
+
+.battle-radar-svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.battle-radar-shape {
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: fill-opacity .25s ease, stroke-opacity .25s ease;
+}
+
+/* Anel de 2px na superfície: os dois conjuntos de vértices se cruzam, e sem o
+   anel dois marcadores encostados viram uma mancha só. */
+.battle-radar-marker {
+  stroke: var(--bg-raised);
+  stroke-width: 2;
+  transition: opacity .25s ease;
+}
+
+/* O setor em destaque marca um **eixo**, não um lado — por isso neutro. Pintá-lo
+   com a cor de um dos dois diria que aquele eixo pertence a alguém. */
+.battle-radar-sector {
+  fill: var(--text);
+  fill-opacity: 0.07;
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  animation: pop .16s cubic-bezier(.16,1,.3,1) both;
+}
+
+.battle-radar-hitzone {
+  cursor: pointer;
+}
+
+.battle-radar-hitzone:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* --------------------------------------------------- comparação eixo a eixo */
+
+/*
+ * A tabela é o gráfico, e o gráfico é a tabela.
+ *
+ * O radar mostra *que* os dois perfis têm formatos diferentes; ele é ruim para
+ * dizer *quanto*, porque comparar duas áreas irregulares a olho não funciona e
+ * nos eixos empatados os polígonos se encavalam. Cada linha aqui põe os dois
+ * valores numa régua só, ligados por um traço: o comprimento do traço **é** a
+ * vantagem, e ela se lê sem hover e sem estimar área.
+ */
+.axis-compare {
+  width: 100%;
+  max-width: 460px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.axis-compare caption {
+  padding-bottom: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.axis-compare caption span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.axis-compare thead th {
+  padding: 0 8px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+/* O nome do oponente pode ser longo; a coluna é estreita de propósito, então ele
+   trunca em vez de esticar a régua. A legenda acima já traz o nome inteiro. */
+.axis-compare-name {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axis-compare thead th:first-child {
+  text-align: left;
+}
+
+.axis-compare tbody tr {
+  transition: opacity .25s ease;
+}
+
+.axis-compare tbody tr[data-dim] {
+  opacity: 0.4;
+}
+
+.axis-compare th[scope="row"] {
+  padding: 7px 10px 7px 0;
+  font-weight: 600;
+  text-align: left;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.axis-compare tr[data-active] th[scope="row"] {
+  color: var(--text);
+}
+
+/*
+ * O número de quem lidera fica em tinta cheia e peso alto; o outro recua. A
+ * vantagem não é marcada com cor de série — a cor já está nos pontos da régua ao
+ * lado, e número colorido é justamente o que não se lê nesta superfície.
+ */
+.axis-compare-value {
+  padding: 7px 8px;
+  text-align: center;
+  color: var(--text-faint);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.axis-compare-value[data-lead] {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.axis-compare-track-cell {
+  width: 100%;
+  padding: 7px 10px;
+}
+
+.axis-compare-track {
+  position: relative;
+  display: block;
+  height: 14px;
+}
+
+/* Régua de 0 a 99, hairline e uma sombra acima da superfície: é estrutura. */
+.axis-compare-rail {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--border);
+}
+
+.axis-compare-link {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  border-radius: 1px;
+  background: var(--border-strong);
+}
+
+/*
+ * Os dois pontos da régua. Anel de 2px na cor da superfície porque nos eixos
+ * empatados eles se sobrepõem — sem o anel viram um ponto só, que é exatamente a
+ * leitura errada ("um dos dois sumiu" em vez de "estão empatados").
+ */
+.axis-compare-dot {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  margin-top: -5px;
+  box-shadow: 0 0 0 2px var(--bg-raised);
+}
+
+.axis-compare-dot[data-shape="circle"] {
+  border-radius: 50%;
+}
+
+/* O losango é o mesmo quadrado girado — a segunda pista de identidade, a que
+   sobrevive a cinza, a daltonismo e a `forced-colors`. */
+.axis-compare-dot[data-shape="diamond"] {
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+/* --------------------------------------------------------------- erro */
+
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 56px 0;
+}
+
+.error-state h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.error-subject {
+  margin: 0;
+  font-family: var(--font-mono);
+  color: var(--text-faint);
+  font-size: 14px;
+}
+
+
+/* ------------------------------------------------------------ duelo (v2) */
+/* Estilos do sistema de duelo dirigido. Separados do replay de batalha acima. */
+
+.duel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 640px;
+}
+
+.duel-monster {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--side, var(--border));
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  transition: border-color .25s ease, box-shadow .25s ease;
+}
+
+/* O lado cuja vez é destaca — a única pista de quem joga quando não há animação
+   no meio do tabuleiro. */
+.duel-monster[data-turn] {
+  border-left-color: var(--side);
+  box-shadow: 0 0 0 1px var(--side);
+}
+
+.duel-monster[data-destroyed] {
+  opacity: 0.55;
+}
+
+.duel-monster-img,
+.duel-card-back {
+  flex: none;
+  width: 84px;
+  height: 118px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+}
+
+/* Dorso de carta: sem imagem, um padrão estável que não finge ser dado. */
+.duel-card-back {
+  background:
+    radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--side) 30%, transparent) 0 30%, transparent 31%),
+    linear-gradient(160deg, color-mix(in srgb, var(--side) 22%, var(--bg)) 0 45%, var(--bg) 45% 55%, color-mix(in srgb, var(--side) 18%, var(--bg)) 55%);
+}
+
+.duel-monster-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.duel-monster-head strong {
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duel-pos {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  background: var(--bg);
+  white-space: nowrap;
+}
+
+.duel-pos[data-pos="attack"] {
+  color: var(--danger);
+}
+
+.duel-pos[data-pos="defense"] {
+  color: var(--accent);
+}
+
+.duel-stats {
+  display: flex;
+  gap: 18px;
+  margin-left: auto;
+}
+
+.duel-stats span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.duel-stats i {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: var(--text-faint);
+}
+
+.duel-stats b,
+.duel-lp b {
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+}
+
+.duel-lp {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.duel-lp b {
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.duel-lp i {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: var(--text-faint);
+}
+
+.duel-destroyed {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--danger);
+}
+
+/*
+ * A linha do monstro no telefone.
+ *
+ * Numa fileira só, `.duel-monster-head` é o único item que pode encolher — o
+ * retrato é `flex: none` e os números são conteúdo curto —, então toda a
+ * pressão de largura caía nele: medido a 390px, o `<strong>` do nome ficava com
+ * **largura 0**. A carta perdia justamente a coisa que a identifica, e o
+ * "destruído" no fim da fileira vazava 21px para fora da tela.
+ *
+ * Aqui a fileira vira três faixas, e cada uma ganha a linha inteira quando
+ * precisa:
+ *
+ *   nome ......................... posição
+ *   [retrato]  ATK/DEF  ............... LP
+ *   destruído
+ *
+ * O nome sobe para o topo com `order: -1` porque no HTML ele já vem primeiro —
+ * o `order` só o protege caso a ordem visual mude — e `flex-basis: 100%` é o
+ * que garante que ele nunca mais dispute largura com número nenhum.
+ */
+@media (max-width: 640px) {
+  .duel-monster {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+  }
+
+  .duel-monster-head {
+    order: -1;
+    flex: 0 0 100%;
+  }
+
+  /* Com a fileira quebrada, a régua da direita é o LP; as outras auto-margens
+     empurrariam cada faixa para um lugar diferente. */
+  .duel-stats {
+    margin-left: 0;
+  }
+
+  /* Faixa própria, encostada à esquerda: o `margin-left: auto` de cima jogava
+     este texto contra a borda direita, que é de onde ele saía da tela. */
+  .duel-destroyed {
+    flex: 0 0 100%;
+    margin-left: 0;
+  }
+}
+
+.duel-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-height: 96px;
+  padding: 0 4px;
+}
+
+.duel-narration {
+  margin: 0;
+  font-size: 15px;
+  text-align: center;
+  color: var(--text);
+}
+
+.duel-status,
+.duel-saving {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+
+.duel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.duel-action {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 14px;
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+}
+
+.duel-action:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ------------------------------------------------------ replay do duelo */
+
+.duel-replay {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 640px;
+}
+
+.duel-replay-fighters {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.duel-replay-vs {
+  align-self: center;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--text-faint);
+}
+
+.duel-fighter {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  transition: border-color .25s ease;
+}
+
+.duel-fighter[data-won] {
+  border-color: var(--side);
+}
+
+.duel-fighter-img,
+.duel-fighter-back {
+  width: 112px;
+  height: 157px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+}
+
+.duel-fighter-back {
+  background:
+    radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--side) 30%, transparent) 0 30%, transparent 31%),
+    linear-gradient(160deg, color-mix(in srgb, var(--side) 22%, var(--bg)) 0 45%, var(--bg) 45% 55%, color-mix(in srgb, var(--side) 18%, var(--bg)) 55%);
+}
+
+.duel-fighter-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.duel-fighter-head strong {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.duel-fighter-won,
+.duel-fighter-destroyed {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.duel-fighter-won {
+  color: var(--side);
+}
+
+.duel-fighter-destroyed {
+  color: var(--danger);
+}
+
+.duel-fighter-stats {
+  display: flex;
+  gap: 16px;
+}
+
+.duel-fighter-stats span {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.duel-fighter-stats i {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: var(--text-faint);
+}
+
+.duel-fighter-stats b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.duel-fighter-lp {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.duel-fighter-lp b {
+  font-size: 22px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.duel-fighter-lp i {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-faint);
+}
+
+.duel-fighter-track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.duel-fighter-fill,
+.duel-fighter-ghost {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+}
+
+.duel-fighter-fill {
+  background: var(--side);
+}
+
+.duel-fighter-ghost {
+  background: color-mix(in srgb, var(--side) 35%, transparent);
+  animation: duel-ghost-out .4s ease both;
+}
+
+@keyframes duel-ghost-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Log animado: a cor do trilho de cada linha segue o atacante, como no replay
+   de batalha — a única coluna onde os dois lados se alternam. */
+.duel-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.duel-log li {
+  --turn-side: var(--text-faint);
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border-left: 3px solid var(--turn-side);
+  background: var(--bg-raised);
+  border-radius: 0 10px 10px 0;
+  animation: log-in 260ms ease both;
+}
+
+.duel-log li[data-side="a"] {
+  --turn-side: var(--side-a);
+}
+
+.duel-log li[data-side="b"] {
+  --turn-side: var(--side-b);
+}
+
+.duel-replay-result {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.duel-replay-result em {
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+
+
+/* ------------------------------------------------------- arena speed duel */
+
+.ygo {
+  position: relative;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+/* ------------------------------------------------------------------ arena */
+
+.ygo-arena {
+  position: relative;
+  isolation: isolate;
+  height: clamp(430px, 58vw, 640px);
+  border-radius: 28px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(58, 138, 216, 0.12) 0%, rgba(13, 15, 20, 0) 60%),
+    linear-gradient(180deg, #0a0f17 0%, #0c111b 55%, #080b11 100%);
+}
+
+.ygo-arena::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    180deg,
+    rgba(58, 138, 216, 0.6) 0%,
+    rgba(58, 138, 216, 0.08) 40%,
+    rgba(58, 138, 216, 0.35) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.ygo-floor {
+  position: absolute;
+  inset: 10px;
+  border-radius: 22px;
+  transform: perspective(1000px) rotateX(26deg);
+  transform-origin: center 46%;
+  background:
+    repeating-linear-gradient(118deg, rgba(58, 138, 216, 0.05) 0 2px, transparent 2px 26px),
+    repeating-linear-gradient(62deg, rgba(58, 138, 216, 0.05) 0 2px, transparent 2px 26px),
+    linear-gradient(180deg, rgba(58, 138, 216, 0.14) 0%, rgba(58, 138, 216, 0.02) 55%, rgba(58, 138, 216, 0.1) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px rgba(58, 138, 216, 0.18),
+    0 30px 60px rgba(0, 0, 0, 0.5);
+  transition: box-shadow 0.4s ease;
+}
+
+.ygo[data-window] .ygo-floor {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px rgba(226, 98, 47, 0.45),
+    0 0 46px rgba(226, 98, 47, 0.3);
+}
+
+/* ----------------------------------------------------- campos em 3D */
+
+.ygo-half {
+  position: absolute;
+  left: 50%;
+  max-width: 92%;
+  transform-origin: center;
+}
+
+.ygo-half-opp {
+  top: 5%;
+  transform: translateX(-50%) perspective(1100px) translateZ(-40px) rotateX(-15deg) rotate(180deg);
+}
+
+.ygo-half-me {
+  bottom: 5%;
+  transform: translateX(-50%) perspective(1100px) translateZ(30px) rotateX(15deg);
+}
+
+.ygo-field {
+  --ygo-card-w: clamp(46px, 7vw, 66px);
+  --ygo-zone-w: calc(var(--ygo-card-w) + clamp(18px, 3vw, 34px));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 1.6vw, 18px);
+  padding: clamp(14px, 2.4vw, 26px);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(58, 138, 216, 0.08) 0%, rgba(58, 138, 216, 0.02) 100%);
+  border: 1px solid rgba(58, 138, 216, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.ygo-field[data-side="a"] { --side: var(--side-a); }
+.ygo-field[data-side="b"] { --side: var(--side-b); }
+
+.ygo-zones {
+  display: grid;
+  grid-template-columns: repeat(3, var(--ygo-zone-w));
+  gap: clamp(8px, 1.6vw, 16px);
+}
+
+.ygo-zone {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--ygo-card-w) * 1.5);
+  border-radius: 12px;
+  border: 1px solid rgba(58, 138, 216, 0.28);
+  background:
+    linear-gradient(180deg, rgba(58, 138, 216, 0.09) 0%, rgba(58, 138, 216, 0.03) 100%),
+    radial-gradient(80% 60% at 50% 30%, rgba(255, 255, 255, 0.04), transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 20px rgba(0, 0, 0, 0.25);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.ygo-zone:hover {
+  border-color: rgba(58, 138, 216, 0.55);
+  background: linear-gradient(180deg, rgba(58, 138, 216, 0.14) 0%, rgba(58, 138, 216, 0.05) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 20px rgba(0, 0, 0, 0.25), 0 0 16px rgba(58, 138, 216, 0.18);
+}
+
+.ygo-zone[data-flash] {
+  border-color: var(--danger);
+  background: linear-gradient(180deg, rgba(226, 98, 47, 0.18) 0%, rgba(226, 98, 47, 0.06) 100%);
+  animation: ygo-flash 0.45s ease;
+}
+
+@keyframes ygo-flash {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 22px transparent;
+  }
+}
+
+.ygo-zone-empty {
+  width: calc(var(--ygo-card-w) - 8px);
+  height: calc((var(--ygo-card-w) - 8px) * 1.4);
+  border-radius: 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* ----------------------------------------------------------------- cartas */
+
+.ygo-card {
+  position: relative;
+  width: var(--ygo-card-w, clamp(46px, 7vw, 66px));
+  aspect-ratio: 5 / 7;
+  border-radius: clamp(6px, 1vw, 9px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #0c1017;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.2s ease;
+}
+
+.ygo-card-back {
+  background: url('/assets/backs/card-back.svg') center/cover no-repeat;
+}
+
+.ygo-card[data-pos="defense"] {
+  transform: rotate(90deg);
+}
+
+.ygo-card[data-attacked] {
+  opacity: 0.55;
+  filter: saturate(0.4);
+}
+
+.ygo-card-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 1;
+}
+
+.ygo-zone:hover .ygo-card {
+  transform: translateY(-5px) scale(1.05);
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--accent), 0 0 16px rgba(242, 201, 76, 0.4);
+  z-index: 2;
+}
+
+.ygo-zone:hover .ygo-card[data-pos="defense"] {
+  transform: translateY(-5px) rotate(90deg);
+}
+
+/* ----------------------------------------------------------- faixa central */
+
+.ygo-mid {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  width: min(620px, 92%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.ygo-mid .ghost-link {
+  pointer-events: auto;
+}
+
+.ygo-phases {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(9, 11, 15, 0.78);
+  border: 1px solid rgba(58, 138, 216, 0.35);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(6px);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.ygo-phases[data-window] {
+  border-color: rgba(226, 98, 47, 0.6);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), 0 0 22px rgba(226, 98, 47, 0.4);
+}
+
+.ygo-phase-seg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 64px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--text-faint);
+  transition: color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ygo-phase-seg b {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  line-height: 1;
+}
+
+.ygo-phase-seg i {
+  font-style: normal;
+  font-size: 9.5px;
+  letter-spacing: 0.4px;
+  line-height: 1.1;
+}
+
+.ygo-phase-seg[data-active] {
+  color: var(--accent-ink);
+  background: linear-gradient(180deg, #ffdf8a 0%, var(--accent) 100%);
+  box-shadow: 0 0 20px rgba(242, 201, 76, 0.55);
+  animation: ygo-phase-pulse 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes ygo-phase-pulse {
+  from { box-shadow: 0 0 12px rgba(242, 201, 76, 0.4); }
+  to { box-shadow: 0 0 28px rgba(242, 201, 76, 0.7); }
+}
+
+.ygo-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  padding: 4px 10px;
+}
+
+.ygo-narration {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(15px, 2vw, 19px);
+  font-weight: 900;
+  color: #eaf5ff;
+  letter-spacing: 0.3px;
+  text-shadow: 0 0 14px rgba(88, 178, 255, 0.35), 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.ygo-status,
+.ygo-saving {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.ygo-saving {
+  color: var(--danger);
+}
+
+.ygo[data-window] .ygo-status {
+  color: var(--danger);
+}
+
+/* ---------------------------------------------------------------------- HUD */
+
+.ygo-hud {
+  position: absolute;
+  z-index: 4;
+}
+
+.ygo-hud-opp { top: 16px; right: 16px; }
+.ygo-hud-me { bottom: 16px; left: 16px; }
+
+.ygo-hud-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(9, 11, 15, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(8px);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ygo-hud-box[data-side="a"] { --side: var(--side-a); }
+.ygo-hud-box[data-side="b"] { --side: var(--side-b); }
+
+.ygo-hud-box[data-active] {
+  border-color: color-mix(in srgb, var(--side) 70%, transparent);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), 0 0 18px color-mix(in srgb, var(--side) 35%, transparent);
+}
+
+.ygo-hud-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ygo-hud-name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 900;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ygo-lp-bar {
+  width: 150px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.ygo-lp-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--side), color-mix(in srgb, var(--side) 55%, #fff));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--side) 60%, transparent);
+  transition: width 0.5s ease;
+}
+
+.ygo-lp-value {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6), 0 0 12px color-mix(in srgb, var(--side) 50%, transparent);
+  min-width: 62px;
+  text-align: right;
+  animation: ygo-lp-pop 0.4s ease;
+}
+
+@keyframes ygo-lp-pop {
+  0% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+.ygo-avatar {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid var(--side);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--side) 45%, transparent);
+}
+
+.ygo-avatar-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ygo-avatar-fallback {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.ygo-opphand {
+  --ygo-card-w: clamp(26px, 4vw, 40px);
+  --side: var(--side-b);
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------- decks e cemitérios */
+
+.ygo-piles {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.ygo-piles[data-side="b"] { top: 16px; left: 16px; }
+.ygo-piles[data-side="a"] { bottom: 16px; right: 16px; }
+
+.ygo-pile {
+  --ygo-pile-w: clamp(34px, 5vw, 46px);
+  position: relative;
+  width: var(--ygo-pile-w);
+  height: calc(var(--ygo-pile-w) * 1.4);
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: url('/assets/backs/card-back.svg') center/cover no-repeat;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.ygo-pile::before,
+.ygo-pile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  border: inherit;
+}
+
+.ygo-pile::before { transform: translate(-3px, 3px); z-index: -1; opacity: 0.55; }
+.ygo-pile::after { transform: translate(-6px, 6px); z-index: -2; opacity: 0.3; }
+
+.ygo-pile[data-pile="grave"] {
+  transform: rotate(8deg);
+  border-color: rgba(226, 98, 47, 0.4);
+}
+
+.ygo-pile-count {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-display);
+  font-size: clamp(15px, 2.4vw, 20px);
+  font-weight: 900;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7), 0 0 12px rgba(58, 138, 216, 0.4);
+}
+
+/* ------------------------------------------------------ indicador de turno */
+
+.ygo-turn {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: rgba(9, 11, 15, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+}
+
+.ygo-turn i {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  color: var(--text-faint);
+}
+
+.ygo-turn b {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 12px rgba(242, 201, 76, 0.45);
+}
+
+/* --------------------------------------------------- painel da carta em foco */
+
+.ygo-selected {
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  transform: translateY(-50%);
+  z-index: 5;
+  width: clamp(168px, 18vw, 210px);
+  border-radius: 16px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(9, 11, 15, 0.92) 0%, rgba(9, 11, 15, 0.82) 100%);
+  border: 1px solid rgba(58, 138, 216, 0.45);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 22px rgba(58, 138, 216, 0.2);
+  backdrop-filter: blur(10px);
+  animation: ygo-panel-in 0.2s ease;
+}
+
+@keyframes ygo-panel-in {
+  from { opacity: 0; transform: translateY(-50%) translateX(-8px); }
+  to { opacity: 1; transform: translateY(-50%) translateX(0); }
+}
+
+.ygo-selected-art {
+  position: relative;
+  aspect-ratio: 5 / 7;
+  background: radial-gradient(circle at 50% 40%, rgba(58, 138, 216, 0.25), transparent 70%), #0d121c;
+}
+
+.ygo-selected-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 1;
+}
+
+.ygo-selected-body {
+  padding: 12px 14px;
+}
+
+.ygo-selected-name {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--accent);
+  line-height: 1.2;
+}
+
+.ygo-selected-meta {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ygo-selected-text {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+/* ----------------------------------------------------------- mão e ações */
+
+.ygo-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 0 6px;
+}
+
+.ygo-hand {
+  --ygo-card-w: clamp(58px, 9.5vw, 92px);
+  --side: var(--side-a);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(6px, 1.4vw, 14px);
+  min-height: calc(var(--ygo-card-w) * 1.45);
+}
+
+.ygo-hand .ygo-card:hover {
+  transform: translateY(-14px) scale(1.07);
+  box-shadow: 0 18px 30px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--accent), 0 0 18px rgba(242, 201, 76, 0.45);
+  z-index: 2;
+}
+
+.ygo-hand-empty {
+  color: var(--text-faint);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.ygo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.ygo-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(58, 138, 216, 0.45);
+  background: linear-gradient(180deg, rgba(58, 138, 216, 0.18) 0%, rgba(58, 138, 216, 0.07) 100%);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 13px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ygo-action:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4), 0 0 16px rgba(242, 201, 76, 0.3);
+}
+
+/* ----------------------------------------------------------- arrasto e queda */
+
+.ygo[data-dragging] {
+  cursor: grabbing;
+}
+
+.ygo[data-dragging] .ygo-card {
+  pointer-events: none;
+}
+
+.ygo[data-dragging] .ygo-card[data-dragging] {
+  opacity: 0.35;
+  transform: scale(0.96);
+}
+
+.ygo:not([data-window]) .ygo-hand .ygo-card,
+.ygo:not([data-window]) .ygo-half-me .ygo-zone .ygo-card {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ygo-ghost {
+  position: fixed;
+  z-index: 999;
+  transform: translate(-50%, -50%) scale(0.82);
+  pointer-events: none;
+  opacity: 0.92;
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.55));
+  animation: ygo-ghost-in 0.12s ease;
+}
+
+@keyframes ygo-ghost-in {
+  from {
+    opacity: 0.4;
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+}
+
+.ygo-zone[data-dragtarget] {
+  border-color: rgba(88, 178, 255, 0.9);
+  background: linear-gradient(180deg, rgba(88, 178, 255, 0.24) 0%, rgba(88, 178, 255, 0.09) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 1px rgba(88, 178, 255, 0.6),
+    0 0 22px rgba(88, 178, 255, 0.4);
+}
+
+.ygo-hint {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--text-muted);
+}
+
+.ygo-poschooser {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 200px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(9, 11, 15, 0.92);
+  border: 1px solid rgba(58, 138, 216, 0.5);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), 0 0 24px rgba(58, 138, 216, 0.25);
+  backdrop-filter: blur(10px);
+  animation: ygo-panel-in 0.18s ease;
+}
+
+.ygo-poschooser strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 900;
+  text-align: center;
+  color: var(--accent);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ygo-poschooser-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ygo-pos-option {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(58, 138, 216, 0.45);
+  background: linear-gradient(180deg, rgba(58, 138, 216, 0.18) 0%, rgba(58, 138, 216, 0.07) 100%);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ygo-pos-option:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), 0 0 14px rgba(242, 201, 76, 0.3);
+}
+
+.ygo-pos-option:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ygo-pos-option[data-position="defense"] {
+  border-color: rgba(226, 98, 47, 0.55);
+}
+
+.ygo-pos-option[data-position="face-down"] {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.ygo-pos-option[data-position="cancel"] {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: transparent;
+}
+
+/* ----------------------------------------------------------- tela pequena */
+
+@media (max-width: 760px) {
+  .ygo-arena { height: clamp(360px, 128vw, 520px); }
+
+  .ygo-selected { display: none; }
+
+  .ygo-hud-name { max-width: 110px; }
+  .ygo-lp-bar { width: 92px; }
+  .ygo-avatar { width: 36px; height: 36px; border-radius: 10px; }
+  .ygo-lp-value { font-size: 19px; min-width: 48px; }
+
+  .ygo-phase-seg { min-width: 0; padding: 5px 9px; }
+  .ygo-phase-seg i { display: none; }
+
+  .ygo-piles[data-side="a"] { bottom: 10px; right: 10px; }
+  .ygo-piles[data-side="b"] { top: 10px; left: 10px; }
+  .ygo-turn { bottom: 8px; }
+  .ygo-opphand { top: 6px; }
+}
+
+/*
+ * ------------------------------------------------------------- telefone
+ *
+ * Na mesa, a arena tem largura de sobra e os cinco flutuantes — os dois HUDs, a
+ * mão do oponente, as pilhas e o contador de turno — cabem nos cantos sem
+ * encostar em nada. No telefone a arena tem 350px e o HUD sozinho tem 232: a
+ * régua acabou, e o que era "canto" virou "em cima do campo". Medido a 390px,
+ * eram quatro sobreposições ao mesmo tempo:
+ *
+ *   - o contador de turno em cima do LP do jogador (o "4000" lia "00");
+ *   - o HUD do oponente tampando a mão dele por inteiro;
+ *   - cada HUD cobrindo a fileira de magias/armadilhas do seu lado.
+ *
+ * A correção não é encolher mais os flutuantes — é parar de empilhá-los sobre o
+ * campo. A arena ganha uma **faixa reservada** em cima e outra embaixo, os dois
+ * campos recuam para dentro delas, e cada faixa acomoda dois flutuantes lado a
+ * lado: HUD à esquerda, mão-do-oponente/turno à direita. O campo de jogo fica
+ * livre de qualquer sobreposição, que é o que importa num tabuleiro onde se
+ * arrasta carta.
+ *
+ * A altura da arena cresce para pagar as duas faixas — sem isso, reservá-las
+ * seria só espremer o campo.
+ */
+@media (max-width: 560px) {
+  .ygo-arena { height: clamp(470px, 152vw, 620px); }
+
+  /* Os campos recuam para depois das faixas. Em px e não em %: a faixa tem a
+     altura do HUD, que é fixa, e uma porcentagem a faria variar com a arena. */
+  .ygo-half-opp { top: 78px; }
+  .ygo-half-me { bottom: 78px; }
+
+  /* Os dois HUDs encostam à esquerda; a direita da faixa fica para o par. */
+  .ygo-hud-opp { top: 10px; right: auto; left: 10px; }
+  .ygo-hud-me { bottom: 10px; left: 10px; }
+
+  /*
+   * Mão do oponente e contador de turno saem do centro e vão para a direita da
+   * sua faixa. O `transform: none` é obrigatório: os dois centralizavam com
+   * `translateX(-50%)`, que somado a `right` os jogaria meia largura para fora.
+   */
+  /*
+   * A mão do oponente vira leque em vez de fileira.
+   *
+   * A largura dela cresce com o número de cartas — seis cartas espalhadas dão
+   * 176px, e HUD (196) + 176 não cabe nos 320 da faixa. Sobrepostas, as mesmas
+   * seis ocupam 78. É também o desenho certo: uma mão se segura em leque, não
+   * espalhada sobre a mesa. Como são versos decorativos (`aria-hidden`,
+   * `pointer-events: none`), esconder parte de cada uma não custa informação —
+   * a contagem continua legível pelas bordas.
+   */
+  .ygo-opphand {
+    top: 20px;
+    left: auto;
+    right: 12px;
+    transform: none;
+    gap: 0;
+  }
+
+  .ygo-opphand .ygo-card + .ygo-card {
+    margin-left: calc(var(--ygo-card-w) * -0.62);
+  }
+
+  .ygo-turn {
+    bottom: 10px;
+    left: auto;
+    right: 12px;
+    transform: none;
+  }
+
+  /*
+   * As pilhas descem para dentro da área de jogo, rentes à borda. Menores de
+   * propósito: no tamanho de mesa elas mordiam a zona da ponta, e aqui a
+   * margem entre a borda da arena e a primeira zona é de poucos pixels.
+   */
+  .ygo-piles { gap: 6px; }
+  .ygo-pile { --ygo-pile-w: 26px; }
+  .ygo-piles[data-side="b"] { top: 88px; left: 5px; }
+  .ygo-piles[data-side="a"] { bottom: 88px; right: 5px; }
+}
+
+/*
+ * Abaixo de 400px a faixa não comporta HUD + par no tamanho acima: 232 + 70
+ * passa dos 280px de arena. Quem cede é o HUD, que tem folga interna — o nome
+ * trunca com reticências e a barra de LP encurta, mas o número de LP, que é o
+ * dado que se lê no meio de um duelo, continua inteiro.
+ */
+@media (max-width: 400px) {
+  /*
+   * As pilhas passam a empilhar de verdade — uma sobre a outra, e não lado a
+   * lado. Deitadas elas medem 58px, e a margem entre a borda da arena e a
+   * primeira zona do campo é menor que isso: era daí que vinha a mordida no
+   * canto do tabuleiro. Em coluna medem 24, e cabem na sobra.
+   */
+  .ygo-piles { flex-direction: column; gap: 5px; }
+  .ygo-pile { --ygo-pile-w: 24px; }
+  .ygo-piles[data-side="b"] { top: 84px; left: 3px; }
+  .ygo-piles[data-side="a"] { bottom: 84px; right: 3px; }
+
+  /* A carta encolhe junto: com o campo no tamanho anterior, os 280px de arena
+     do aparelho mais estreito não sobravam coluna nenhuma para as pilhas. */
+  .ygo-field { --ygo-card-w: 38px; }
+}
+
+/*
+ * Último degrau, só para 360px e abaixo.
+ *
+ * Aqui a faixa deixa de comportar HUD + par: medido, o HUD encosta no contador
+ * de turno por 4px em 360 e por 44px em 320. Quem cede é o HUD — o nome trunca
+ * com reticências e a barra de LP encurta —, mas o **número** de LP fica
+ * inteiro, porque é o dado que se lê no meio de um duelo.
+ *
+ * O corte é 370 e não 400 de propósito: em 390 a faixa já cabe inteira desde
+ * que a mão do oponente virou leque, e truncar "sindresorhus" ali seria
+ * cobrar um preço que aquela largura não pede.
+ */
+@media (max-width: 370px) {
+  .ygo-hud-name { max-width: 78px; }
+  .ygo-lp-bar { width: 68px; }
+  .ygo-hud-box { gap: 8px; padding: 8px 10px; }
+  .ygo-avatar { width: 32px; height: 32px; }
+  .ygo-lp-value { font-size: 18px; min-width: 42px; }
+}
+
+/* -------------------------------------------------- replay do speed duel */
+
+.ygo-replay {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 640px;
+}
+
+.ygo-replay-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+}
+
+.ygo-replay-vs {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 18px;
+}
+
+.ygo-replay-vs span {
+  font-weight: 900;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ygo-replay-vs span[data-side="a"] { color: var(--side-a); }
+.ygo-replay-vs span[data-side="b"] { color: var(--side-b); }
+
+.ygo-replay-vs b {
+  color: var(--text-faint);
+}
+
+.ygo-replay-winner {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.ygo-replay-winner em {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+
+.ygo-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.ygo-log li {
+  --turn-side: var(--text-faint);
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border-left: 3px solid var(--turn-side);
+  background: var(--bg-raised);
+  border-radius: 0 10px 10px 0;
+  animation: log-in 260ms ease both;
+}
+
+.ygo-log li[data-side="a"] { --turn-side: var(--side-a); }
+.ygo-log li[data-side="b"] { --turn-side: var(--side-b); }
+
+/* ------------------------------------------------------ overlay do tour */
+
+.guide-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+  pointer-events: none;
+}
+
+.guide-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 7, 10, 0.62);
+}
+
+.guide-spotlight {
+  position: absolute;
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px rgba(6, 7, 10, 0.62);
+  border: 2px solid var(--accent);
+  transition: left 200ms ease, top 200ms ease, width 200ms ease,
+    height 200ms ease;
+}
+
+.guide-tooltip {
+  position: relative;
+  /*
+   * Os 8px de folga que o `placeTip` garante quando a tooltip está ancorada
+   * valem também quando ela não está. No passo conceitual, que centraliza pelo
+   * flex do overlay, um teto de 400px numa tela de 390 fazia a caixa encostar
+   * nas duas bordas — sem respiro e com o cantinho arredondado cortado.
+   */
+  max-width: min(400px, calc(100vw - 16px));
+  padding: 20px 22px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-raised);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+
+/* A tooltip que "explica um alvo" é posicionada pelo JS (GuideLauncher.placeTip)
+   para não tampar o elemento que ela explica. */
+.guide-tooltip[data-anchored] {
+  position: absolute;
+}
+
+.guide-progress {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.guide-tooltip h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.guide-body {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.guide-actions .ghost-link:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.guide-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  padding: 2px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.guide-close:hover {
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-spotlight {
+    transition: none;
+  }
+}
+
+
